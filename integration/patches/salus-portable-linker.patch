@@ -1,0 +1,38 @@
+diff --git a/lds.bzl b/lds.bzl
+--- a/lds.bzl
++++ b/lds.bzl
+@@ -8,7 +8,10 @@ def _lds_rule_impl(ctx):
+     ctx.actions.expand_template(
+         output = out,
+         template = ctx.file.template,
+-        substitutions = {"{LVL}": ctx.var["COMPILATION_MODE"]},
++        substitutions = {
++            "{BIN_DIR}": ctx.bin_dir.path,
++            "{BIN_SYMBOL}": ctx.bin_dir.path.replace("/", "_").replace("-", "_").replace(".", "_"),
++        },
+     )
+     return [DefaultInfo(files = depset([out]))]
+ 
+diff --git a/src/salus_lds.tmpl b/src/salus_lds.tmpl
+--- a/src/salus_lds.tmpl
++++ b/src/salus_lds.tmpl
+@@ -34,7 +34,7 @@ SECTIONS {
+     } >ram AT>ram :text
+ 
+     .umode : {
+-        bazel-out/k8-{LVL}/bin/umode.o
++        {BIN_DIR}/umode.o
+     } >ram AT>ram :text
+ 
+     .extable : {
+@@ -65,8 +65,8 @@ SECTIONS {
+     PROVIDE(_stack_end = _stack_start + 0x80000);
+     PROVIDE(_overflow_stack_start = _stack_end);
+     PROVIDE(_overflow_stack_end = _overflow_stack_start + 0x2000);
+-    PROVIDE(_umode_bin = _binary_bazel_out_k8_{LVL}_bin_u_mode_umode_start);
+-    PROVIDE(_umode_bin_len = _binary_bazel_out_k8_{LVL}_bin_u_mode_umode_size);
++    PROVIDE(_umode_bin = _binary_{BIN_SYMBOL}_u_mode_umode_start);
++    PROVIDE(_umode_bin_len = _binary_{BIN_SYMBOL}_u_mode_umode_size);
+ 
+     /DISCARD/ : {
+         *(.eh_frame)

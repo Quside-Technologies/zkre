@@ -1,0 +1,170 @@
+% =====================================================================
+% ZKee -- two-page pre-read ahead of the architecture call (incl. Spike results)
+% Engine: pdflatex   Build: latexmk -pdf preread
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=1.8cm,bottom=1.5cm,left=2.0cm,right=2.0cm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{xspace}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=1pt}
+\setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=2pt}
+\usepackage{listings}
+\definecolor{term-bg}{HTML}{1B2632}
+\definecolor{term-fg}{HTML}{E6E9EC}
+\definecolor{term-dim}{HTML}{8A97A5}
+\definecolor{term-hi}{HTML}{7FD1C3}
+\lstdefinestyle{term}{
+  backgroundcolor=\color{term-bg},
+  basicstyle=\ttfamily\scriptsize\color{term-fg},
+  frame=single, rulecolor=\color{term-bg}, framesep=6pt,
+  xleftmargin=0pt, xrightmargin=0pt, framexleftmargin=6pt,
+  breaklines=false, showstringspaces=false, columns=fullflexible,
+  moredelim=[is][\color{term-dim}]{@@}{@@},
+  moredelim=[is][\color{term-hi}\bfseries]{&&}{&&},
+}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{7pt}{2pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=teal!60!black,
+            pdftitle={ZKee pre-read},
+            pdfauthor={Jose Ramon Martinez Saavedra}]{hyperref}
+
+\newcommand{\zkae}{\textnormal{ZKee}\xspace}
+\newcommand{\zkr}{\textsc{Zkr}\xspace}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\pagestyle{empty}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+{\Large\bfseries \textnormal{ZKee} --- what is actually being attested?}\\[2pt]
+{\small Two-page pre-read $\cdot$ José Ramón Martínez-Saavedra $\cdot$ \today}
+
+\hrule
+\vspace{6pt}
+
+Your slides settle the shape of this: an evidence interface under DICE, not an attestation architecture. I have adopted \texttt{ZKAE.RND}/\texttt{EST}/\texttt{INFO} and thrown away the signing engine my draft had, which turns out to fix more than it costs (\S5). What follows is the claim set that decomposition produces, the three attacks it cannot detect, and one gap in it that I think I can close.
+
+It is all backed by a reference model and by the instructions running on Spike (\S4): seven scenarios, three rejected, only one of those by \zkae itself.
+
+\section*{1. The claim set}
+
+\begin{tabularx}{\linewidth}{@{}clR{2.0cm}X@{}}
+\toprule
+& Claim & Established by & Residual assumption \\
+\midrule
+C1 & \textbf{Origin} --- the evidence came from device $D$
+   & DICE & Platform identity key. \textbf{Not a \zkae property} \\
+C2 & \textbf{Freshness} --- answers this challenge, not a replay
+   & platform Attester + \zkae & The platform signs the nonce; \zkae supplies the freshness counter and boot epoch \\
+C3 & \textbf{Binding} --- the evidence is about the bits the consumer received
+   & \textbf{\zkae} & The accumulator, recomputable by the consumer itself \\
+C4 & \textbf{Configuration} --- source is design $P$ in configuration $Q$
+   & \zkae, \emph{as a report} & Values the source asserts about itself; nothing outside measures them \\
+C5 & \textbf{Reported health} --- sensors and tests read $X$
+   & \zkae, \emph{as a report} & Sensor and health-engine integrity \\
+C6 & \textbf{Min-entropy} --- delivered bits carry $\geq h$ bits/bit
+   & \textbf{Nobody} & C3 ties the estimate to specific bits; it does not make it true \\
+C7 & \textbf{Unpredictability} --- adversary cannot predict the bits
+   & \textbf{Nobody, ever} & Not achievable by any interface that reports on an output \\
+\bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+This is your ``visibility, not absolute trust'' slide with the layers separated out. The one addition I would argue for is \textbf{C3}, because without it a healthy report and a stream of bits are two unrelated facts about the same chip --- see \S3.
+
+\section*{2. The three attacks it cannot detect}
+
+Your CANNOT-detect list, executed. Each of these produces evidence that verifies:
+
+\begin{enumerate}
+\item \textbf{Post-conditioner substitution.} A Trojan after entropy extraction replaces the output with an adversary keystream. The noise source is untouched, so every sensor reads nominal and every SP\,800-90B test passes. The binding is even correct --- the evidence really is about these bits --- and the adversary reproduces all eight samples offline.
+\item \textbf{Subverted reporting path.} Frequency injection with a health block that reports nominal regardless. In the simulator this delivers byte-identical entropy to the honest-sensor case and gets the opposite verdict (\S4).
+\item \textbf{Substituted entropy-source IP.} A different TRNG block inside a genuine, correctly-identified chip. DICE is satisfied because the identity is real; the profile id and config digest are values the substituted block reports about itself. The evidence comes out byte-identical to a genuine part's while the delivered bits differ.
+\end{enumerate}
+
+Number 3 is new since we removed the signing engine --- with a device key, part substitution was detectable. I think losing it is the right trade (\S5), but it is a real loss and worth naming.
+
+\section*{3. What this buys over \zkr, honestly}
+
+\begin{tabularx}{\linewidth}{@{}R{4.4cm}XX@{}}
+\toprule
+Attack & \zkr (\texttt{seed} CSR) & \zkae \\
+\midrule
+Source degrades over time, or under injection
+  & Health tests may fire, but the consumer sees only \texttt{WAIT}/\texttt{ES16}: no metrics, nothing exportable, nothing to write a policy against
+  & Metrics readable, exportable, and \textbf{bound to the delivered bits}. Policy moves to the relying party \\
+Supply-chain substitution of the TRNG IP
+  & Undetectable
+  & Still undetectable \\
+Post-source Trojan / dopant-level bias
+  & Undetectable
+  & Still undetectable \\
+\bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+One of three. The value is not detection: it is that entropy quality stops being a certificate issued once at manufacture and becomes a runtime property a relying party can interrogate. A change in what is \emph{knowable}, not in what is \emph{provable} --- and I would rather pitch it that way than have someone reduce it to that for us.
+
+\section*{4. Executed, not modelled}
+
+The three instructions run as a Spike custom extension, driven by an ordinary C program compiled with an unmodified \texttt{riscv64-unknown-elf-gcc}. Nothing in the extension holds a key; the modelled platform Attester signs the snapshot with a DICE-derived key, and the off-target verifier has no idea it is talking to a simulator.
+
+\begin{lstlisting}[style=term]
+@@$@@ spike -l --extlib=./libzkre_legacy.so --isa=rv64gc_xzkae pk zkre_demo
+core 0: 0x000000000001018c (0x00e7878b) &&zkae.rnd&&   a5, a5, a4
+core 0: 0x00000000000101c4 (0x0004158b) &&zkae.est&&   a1, s0
+core 0: 0x00000000000101d8 (0x0004258b) &&zkae.info&&  a1, s0
+\end{lstlisting}
+
+The sharpest result is the pair below: one binary, run twice, under frequency injection with honest sensors and under the identical injection with a subverted reporting path. First three words of each 64-byte snapshot.
+
+\begin{lstlisting}[style=term]
+                @@|-- EST_QUALITY --|  |-- EST_PHYSICAL -|  |- BINDING_LO -|@@
+honest sensors  &&0018008000030007     2a0007085dc00000&&    df78abed6184f1cf  -> REJECT
+reporting lies  &&00f000fd00000000     2a000708000c0000&&    df78abed6184f1cf  -> ACCEPT
+\end{lstlisting}
+
+Twelve bytes of difference out of sixty-four, all of it in what the source says about itself. Identical entropy, identical binding, opposite verdicts. That is C5, executed rather than argued.
+
+\section*{5. Removing the signing engine, and the gap it leaves}
+
+My draft had an Ed25519 engine inside the entropy subsystem writing a signed 128-byte witness. Your decomposition removes it, and that fixes three things at once:
+
+\begin{itemize}
+\item \textbf{The architecture gets simpler.} No instruction touches memory, so there is no alignment, page-fault or ordering behaviour to define. That was the one criterion on which my draft failed the Fast-Track test; it is now met.
+\item \textbf{The trust model gets honest.} A signature made inside the boundary only ever proved that something inside the boundary said something. Moving it to DICE stops it looking like more.
+\item \textbf{Key lifecycle leaves the proposal entirely.} Your question about it stops being mine to answer.
+\end{itemize}
+
+It leaves one gap, and closing it is the only thing I would add to your three instructions. Without a per-sample signature, nothing ties the metrics from \texttt{ZKAE.EST} to the bits a consumer actually used: you learn that \emph{a} source was healthy at \emph{some} moment. My proposal is a \textbf{binding accumulator} --- \texttt{ZKAE.RND} folds each delivered sample and the caller's \texttt{rs2} context into a 128-bit register, \texttt{ZKAE.EST} reads it back. Because it folds what software \emph{received}, the consumer recomputes it independently and compares; above, device and consumer agree.
+
+Three things fall out of one register: the binding; challenge--response attestation, since a verifier's nonce folded through \texttt{rs2} reaches the entropy path with no signature anywhere; and the unit for the continuous attestation Carlos wants --- the accumulator answers ``everything since the last restart'', so restarting it per key generation turns a point-in-time certificate into a runtime property.
+
+\enlargethispage{4.5\baselineskip}
+\section*{6. Three things I would like from you}
+
+\begin{enumerate}
+\item \textbf{Does the binding accumulator survive contact with your design?} It is the one thing I would add to \texttt{RND}/\texttt{EST}/\texttt{INFO}. It costs one register and a reuse of the conditioning primitive, and it is what makes the evidence about \emph{my} entropy rather than some entropy. If it is wrong, I would rather know now.
+\item \textbf{Which identity signs the evidence?} A DICE layer key or a CoVE-managed attestation key --- and does that answer make the Security SIG or SIG-Crypto the first door?
+\item \textbf{Where does the evidence format get defined?} It looks like a joint artefact with TCG rather than a RISC-V-internal one --- which argues for running that engagement in parallel, as your roadmap has it.
+\end{enumerate}
+
+\vspace{2pt}
+\hrule
+\vspace{2pt}
+{\scriptsize Coursework for the Càtedra Chip UPC RISC-V programme. Views are the author's own.
+\textbf{Superseded in part} by \texttt{followup.pdf}: \S2 gives three attacks this interface cannot detect, and there is a fourth --- a stale measurement behind a fresh challenge.}
+
+\end{document}

@@ -1,0 +1,147 @@
+% =====================================================================
+% ZKee -- two-page follow-up: answers to the four questions raised on review
+% Engine: pdflatex   Build: latexmk -pdf followup
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=1.7cm,bottom=1.4cm,left=2.0cm,right=2.0cm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{xspace}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=1pt}
+\setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=2pt}
+\usepackage{listings}
+\definecolor{term-bg}{HTML}{1B2632}
+\definecolor{term-fg}{HTML}{E6E9EC}
+\definecolor{term-dim}{HTML}{8A97A5}
+\definecolor{term-hi}{HTML}{7FD1C3}
+\definecolor{term-bad}{HTML}{E08C7A}
+\lstdefinestyle{term}{
+  backgroundcolor=\color{term-bg},
+  basicstyle=\ttfamily\scriptsize\color{term-fg},
+  frame=single, rulecolor=\color{term-bg}, framesep=6pt,
+  xleftmargin=0pt, xrightmargin=0pt, framexleftmargin=6pt,
+  breaklines=false, showstringspaces=false, columns=fullflexible,
+  moredelim=[is][\color{term-dim}]{@@}{@@},
+  moredelim=[is][\color{term-hi}\bfseries]{&&}{&&},
+  moredelim=[is][\color{term-bad}\bfseries]{!!}{!!},
+}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=teal!60!black,
+            pdftitle={ZKee follow-up: four questions answered},
+            pdfauthor={Jose Ramon Martinez Saavedra}]{hyperref}
+
+\newcommand{\zkae}{\textnormal{ZKee}\xspace}
+\newcommand{\zkr}{\textsc{Zkr}\xspace}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\pagestyle{empty}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+{\Large\bfseries \textnormal{ZKee} --- your four questions, answered}\\[2pt]
+{\small Two-page follow-up to the pre-read $\cdot$ José Ramón Martínez-Saavedra $\cdot$ \today}
+
+\hrule
+\vspace{6pt}
+
+All four are answered in the model rather than in prose, because two of the candidate designs for the accumulator end in an \emph{accepted forgery}, and that is not a thing to argue about on a slide. The longer write-up is updated accordingly: new \S2.2 and \S2.3, \S4 gains the lifecycle taxonomy, \S6 loses two open issues and gains two better ones, and \S7.1 is new.
+
+One of the answers costs us something. That is \S2 below, and it is the part I would read first.
+
+\section*{1. Scope --- and why ``unwritable'' and ``per-hart'' are one property}
+
+Your question was per-hart, per-process, per-VM or per-security-domain. The constraint that settles most of it is that \textbf{a register software can write is a register software can forge}, so an accumulator that an OS may save and restore across a context switch is not an accumulator. Executed, because it is more convincing than asserting it --- draw under active injection, let the source recover, restore the ``saved'' value:
+
+\begin{lstlisting}[style=term]
+10. Software-writable accumulator, restored across a switch
+    verdict : !!ACCEPT!!   @@quote accepted@@
+    bits drawn while: &&H_min=0.094&& b/b  health=&&0x0003&&  osc=&&+24000&&ppm  alarms=&&7&&
+    evidence reports: H_min=0.938 b/b  health=ok    osc=+12ppm     alarms=0
+    binding verifies against the injected samples: True
+\end{lstlisting}
+
+Nothing there is fabricated: the metrics are a genuine reading taken after recovery, and the binding matches because software supplied it. So $A$ cannot be context-switched, which makes it a \textbf{transaction register rather than a session register} --- restart, consume, read back. Two consequences, and I do not think either is a concession:
+
+\begin{itemize}
+\item \textbf{Interference is fail-closed.} A second context drawing on the same hart is folded in too, so the first consumer's independent recomputation stops matching and it declines bits it cannot account for. It is checking a digest \emph{it computed itself}, so the failure mode is a retry, not a false accept. Scenario 8: \texttt{REJECT}, device \texttt{7ffa47a8…} against consumer \texttt{4f6a93e0…}.
+\item \textbf{Isolation is bought with silicon, not architecture.} Where fail-closed is not enough --- a hypervisor that must not let one guest invalidate another's attestation --- the answer is one accumulator per security domain, selected by hardware, still never writable. Scenario 9 runs it. Migration then answers itself: an accumulator that cannot be written cannot be migrated, and the entropy it referred to did not migrate either.
+\end{itemize}
+
+The tempting third option, clearing $A$ on every privilege transition, is worse than both: it makes the binding per-context by construction and simultaneously useless, because any consumer that can be preempted --- all of them --- loses its accumulator to an unrelated interrupt.
+
+\textbf{And your fourth question dissolves most of this one.} Only transaction-bound evidence has a context at all; boot evidence is per-device and continuous evidence is per-source. The scope problem exists in exactly one of the three modes.
+
+\section*{2. Freshness --- and the fourth attack, which is new and is ours}
+
+The mechanism you are asking for is already there: \texttt{rs2} \emph{is} the nonce channel, so a verifier's challenge reaches the entropy path with no signature anywhere and no new instruction. A consumer wanting fresh evidence without consuming entropy spends one sample with the restart flag. If the pre-read did not make that land, that is a drafting failure and not a gap.
+
+Looking for the gap, however, I found a real one, and it makes our own list of limits longer:
+
+\begin{quote}
+\textbf{A nonce freshens the \emph{binding}, not the \emph{measurement}.} A reporting path can serve a genuine reading taken before the source degraded. The challenge--response works exactly as specified --- the accumulator covers bits drawn strictly after the nonce was issued --- and the metrics are still out of date. No read of a register distinguishes a current reading from a stale one.
+\end{quote}
+
+This is scenario 11, it verifies, and it is now the fourth entry in ``attacks this interface cannot detect'' where the pre-read said three. It is a limit of challenge--response itself rather than of an implementation, so I would rather have it in our own document than have someone find it in review.
+
+\section*{3. The versioned evidence object --- with one line I would not cross}
+
+I agree with the principle and I think the answer costs nothing in encoding space, because it is a division of labour rather than a feature:
+
+\begin{tabularx}{\linewidth}{@{}R{3.1cm}X@{}}
+\toprule
+Fixed by the \textbf{architecture} & The indexed read-out; the index counts \texttt{INFO\_VERSION} advertises; the binding indices and \texttt{EST\_FRESHNESS}; all of \texttt{zkae.info}. Plus one reservation inside a profile-defined word --- health flags at bits [31:16] of \texttt{EST} index 0 --- so an unfamiliar consumer can fail closed instead of guessing \\
+\midrule
+Fixed by a \textbf{profile} & Every number, with its scale and its presence: min-entropy, confidence, temperature, supply, frequency deviation. A later profile may reallocate all of it without an architectural change \\
+\bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+The claim set is implemented as a \texttt{COSE\_Sign1} carrying EAT claims, signed by the modelled platform identity, with the raw register words inside it so a verifier re-derives every claim rather than trusting the attester's rendering. \texttt{verify()} and \texttt{verify\_eat()} share every check after the signature --- the point being that the envelope is a wire format, not a second trust model. The ZKee claims sit under a provisional \emph{string} key on purpose: registered claim keys are TCG's and the RATS working group's to allocate, and minting one would pretend that work is done.
+
+\textbf{The line: the instructions must keep returning fixed-width register values.} If ``returns a versioned evidence object'' is ever read as the ISA emitting CBOR, we are back to variable-length writes to memory, and the alignment, fault and ordering semantics that removing the signing engine just deleted come back with them --- along with the one Fast-Track criterion we had only just won. No silicon serialises a claim set; the platform attester does. There is a test in the model that fails if CBOR ever appears near the hardware.
+
+\section*{4. Lifecycle --- boot, transaction, continuous}
+
+Adopted, and it is the most useful thing in your reply, because the taxonomy was already implicit in the design and naming it turned a comment into a policy line. Hardware cannot know which of the three a read is --- the difference is the caller's intent --- so the collector labels it and the ISA acquires no field:
+
+\begin{itemize}
+\item \textbf{boot}: read at bring-up, accumulator empty, folded into what DICE measures into its layer certificate. About a source, not about any bits.
+\item \textbf{transaction}: restart, consume, read back. One key generation. The accumulator's actual purpose.
+\item \textbf{continuous}: read periodically without restarting; the accumulator answers ``everything since the last restart''. This is Carlos's runtime monitoring.
+\end{itemize}
+
+The payoff is that a relying party issuing a certificate can now refuse a boot-time reading, and a fleet monitor can do the opposite. Both are one policy field.
+
+\section*{5. Where I would push back: two deliverables, not one}
+
+You concluded that we are discussing a broader evidence architecture rather than just ISA instructions. I think that is true and that it is exactly why they should be \textbf{two documents on two timelines}:
+
+\begin{description}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item[(A) The extension.] Three instructions, the read-out, the architectural indices, the accumulator and its scope rules. Self-contained, no external dependency, testable against the Fast-Track criteria today.
+\item[(B) The evidence profile.] Claim keys, CBOR, COSE, EAT, and the mapping into DICE, SPDM and CoVE reports. Joint with TCG and RATS, on their timeline.
+\end{description}
+
+(B) is meaningless without (A); (A) is complete without (B), producing evidence that is usable but not yet interoperable across vendors. That asymmetry is the whole argument. Bundled, a six-month question becomes a multi-year programme with dependencies on four external bodies, and neither artefact gets better for it.
+
+\section*{6. The question you did not answer}
+
+\textbf{Which identity signs the evidence --- a DICE layer key, or a CoVE-managed attestation key?} It is the one with an immediate consequence, because it decides whether the Security SIG or SIG-Crypto is the first door, and therefore what we socialise and to whom. Everything above I can build on an assumption; this one I would rather have from you.
+
+\vspace{2pt}
+\hrule
+\vspace{2pt}
+{\scriptsize Coursework for the Càtedra Chip UPC RISC-V programme. Views are the author's own. Reference model and Spike prototype available on request.}
+
+\end{document}

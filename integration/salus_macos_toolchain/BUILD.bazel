@@ -1,0 +1,45 @@
+# Local build adapter, not a change to Salus or its upstream toolchain rules.
+# The compiler is the same Homebrew RV64 toolchain used by the Spike lab.
+load("@rules_cc//cc:defs.bzl", "cc_toolchain")
+load("@rules_cc//cc/private/toolchain:unix_cc_toolchain_config.bzl", "cc_toolchain_config")
+
+package(default_visibility = ["//visibility:public"])
+
+filegroup(name = "empty", srcs = [])
+
+cc_toolchain(
+    name = "cc-riscv64-elf-toolchain",
+    toolchain_identifier = "zkae-local-macos-rv64",
+    toolchain_config = ":config",
+    all_files = ":empty",
+    ar_files = ":empty",
+    as_files = ":empty",
+    compiler_files = ":empty",
+    dwp_files = ":empty",
+    linker_files = ":empty",
+    objcopy_files = ":empty",
+    strip_files = ":empty",
+    supports_param_files = 1,
+)
+
+cc_toolchain_config(
+    name = "config",
+    toolchain_identifier = "zkae-local-macos-rv64",
+    host_system_name = "local",
+    target_system_name = "riscv64-none",
+    target_libc = "none",
+    cpu = "riscv64",
+    compiler = "gcc",
+    abi_version = "local",
+    abi_libc_version = "local",
+    tool_paths = {
+        tool: "/opt/homebrew/bin/riscv64-unknown-elf-" + tool
+        for tool in ["ar", "ld", "cpp", "gcc", "dwp", "gcov", "nm", "objcopy", "objdump", "strip"]
+    },
+    compile_flags = ["-fno-stack-protector", "-fno-omit-frame-pointer"],
+    link_flags = [],
+    link_libs = [],
+    opt_compile_flags = ["-O2", "-ffunction-sections", "-fdata-sections"],
+    opt_link_flags = ["-Wl,--gc-sections"],
+    supports_start_end_lib = False,
+)

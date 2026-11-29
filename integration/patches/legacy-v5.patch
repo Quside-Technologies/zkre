@@ -1,0 +1,97 @@
+--- a/spike/zkae_ext.cc
++++ b/spike/zkae_ext.cc
+@@ -38,9 +38,9 @@
+ 
+ // Format v4 adds EST[18] RESEED_STATE, the seed snapshot EST[19..21] and
+ // INFO[4] ASSURANCE to the v3 bank.
+-constexpr size_t EST_INDICES = 22, INFO_INDICES = 5, EVIDENCE_WORDS = 27;
++constexpr size_t EST_INDICES = 22, INFO_INDICES = 6, EVIDENCE_WORDS = 28;
+ constexpr size_t ACC_LEN = 16;
+-constexpr uint16_t EVIDENCE_FORMAT_VERSION = 0x0004;
++constexpr uint16_t EVIDENCE_FORMAT_VERSION = 0x0005;
+ constexpr uint16_t IMPL_VERSION = 0x0200;
+ constexpr uint16_t HEALTH_OK = 0x0000;
+ constexpr uint16_t HEALTH_RCT_FAIL = 0x0001;
+@@ -215,6 +215,7 @@
+   bool have_last_report_ = false;
+   std::array<uint64_t, EVIDENCE_WORDS> captured_{};
+   bool have_capture_ = false;
++  uint64_t entropy_claim_ = 0;
+   bool inject_ = false, trojan_ = false, lie_ = false, swap_ = false;
+   uint64_t recover_after_ = 0;
+   uint8_t topology_ = TOPOLOGY_ES_CONDITIONED;
+@@ -226,6 +227,10 @@
+ zkae_t::zkae_t()
+ {
+   if (sodium_init() < 0) fprintf(stderr, "zkae: libsodium init failed\n");
++  // Synthetic profile declaration, fixed for this model boot. Not a certificate.
++  const uint64_t caps = env_u64("ZKAE_CAPS", 3);
++  if (caps > 3) std::abort();
++  entropy_claim_ = (uint64_t(0x00f3) << 48) | (caps << 40) | ((caps & 1) ? 1 : 0);
+   inject_ = env_flag("ZKAE_INJECT");
+   trojan_ = env_flag("ZKAE_TROJAN");
+   lie_ = env_flag("ZKAE_LIE");
+@@ -487,6 +492,20 @@
+   captured_[26] = ((uint64_t)r.topology << 56)
+       | ((uint64_t)r.eligibility << 40) | ((uint64_t)r.cert_scheme << 32)
+       | (uint64_t)r.cert_reference;
++  // v5 S2: mask measured values only; preserve empty-summary sentinels.
++  const auto caps = (entropy_claim_ >> 40) & 3;
++  if (!(caps & 1)) {
++    for (auto i : {0, 19}) captured_[i] &= 0xffffffffULL;
++    for (auto i : {10, 14}) if (i != 10 || kind != CAPTURE_SOURCE) captured_[i+1] &= 0xffffffff00000000ULL;
++  }
++  if (!(caps & 2)) {
++    captured_[1] = captured_[20] = 0;
++    for (auto i : {10, 14}) if (i != 10 || kind != CAPTURE_SOURCE) {
++      captured_[i+2] = 0;
++      captured_[i+3] &= 0xffffffffULL; // configuration-change count is ungated
++    }
++  }
++  captured_[27] = entropy_claim_;
+   have_capture_ = true;
+   if (kind == CAPTURE_TRANSACTION) domain_.active = domain_.sealed = false;
+   else continuous_ = interval_t{};
+--- a/mini-zkae/architecture_model.py
++++ b/mini-zkae/architecture_model.py
+@@ -57,10 +57,10 @@
+ # INFO[4] ASSURANCE to the version-3 bank. The descriptor advertises the new
+ # counts, which is the discoverability mechanism the architecture claims,
+ # exercised for real.
+-ARCH_FORMAT_VERSION = 0x0004
++ARCH_FORMAT_VERSION = 0x0005
+ ARCH_IMPL_VERSION = 0x0200
+ ARCH_EST_WORDS = 22
+-ARCH_INFO_WORDS = 5
++ARCH_INFO_WORDS = 6
+ ARCH_WORDS = ARCH_EST_WORDS + ARCH_INFO_WORDS
+ ARCH_EVIDENCE_LEN = ARCH_WORDS * 8
+ 
+@@ -223,6 +223,7 @@
+     # the entropy topology-4 output is actually derived from.
+     seed_state: SourceState | None = None
+     seed_measurement_generation: int = 0
++    entropy_claim: int = (0x00f3 << 48) | (3 << 40) | 1
+ 
+     @staticmethod
+     def _summary_words(summary: IntervalSummary) -> list[int]:
+@@ -302,6 +303,19 @@
+         # EST[18] reseed state, EST[19..21] the frozen seed snapshot.
+         words.extend([reseed, seed_quality, seed_physical, seed_generation])
+         words.extend([version, profile, self.boot_id, domain, assurance])
++        caps = (self.entropy_claim >> 40) & 3
++        if not caps & 1:
++            words[0] &= 0xffffffff
++            words[19] &= 0xffffffff
++            for count in (10, 14):
++                if words[count:count+4] != self._summary_words(IntervalSummary()): words[count+1] &= 0xffffffff00000000
++        if not caps & 2:
++            words[1] = words[20] = 0
++            for count in (10, 14):
++                if words[count:count+4] != self._summary_words(IntervalSummary()):
++                    words[count+2] = 0
++                    words[count+3] &= 0xffffffff
++        words.append(self.entropy_claim)
+         assert len(words) == ARCH_WORDS
+         return words
+ 

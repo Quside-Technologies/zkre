@@ -1,0 +1,10 @@
+{
+  "name": "quside-spike-lab-v1",
+  "description": "Laboratory appraisal of synthetic source reports; not certification",
+  "require_eligibility": 0,
+  "max_reseed_distance": 1024,
+  "checkpoint_timeout_seconds": 60,
+  "allowed_topologies": [0, 1, 2, 3, 4],
+  "source_profiles": [1372913665],
+  "source_configurations": [2803646210]
+}

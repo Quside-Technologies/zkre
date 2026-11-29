@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# LaTeX build artefacts -- .latexmkrc sends everything here, PDFs included.
+# The PDFs published in this repo live in pdf/ and are committed deliberately.
+build/
+
+# Spike build artefacts
+spike/libzkre_legacy.so
+spike/zkre_demo
+
+# Historical local build products (not published source)
+spike/libzkae.so
+spike/zkae_demo
