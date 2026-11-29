@@ -222,4 +222,13 @@ extension must be linked with `-undefined dynamic_lookup`.
 
 **ZKre — Entropy Evidence for Zkr** is a research proposal and software prototype, not a ratified RISC-V extension or a production entropy-attestation product. It originated in the Càtedra Chip UPC RISC-V programme. Views are the authors’ own; nothing here has been proposed to RISC-V International.
 
-This public repository starts from a single snapshot of the private development repository's `main` (`166b713`, 29 November 2026). Commit identifiers and CI run numbers cited in the documentation refer to that private development repository and are kept as provenance. Tracked source paths now use `zkre` or explicit `legacy-` names. Historical `zkae.*` instruction mnemonics, APIs, cryptographic labels and paths inside pinned Git objects remain unchanged for reproducibility. The earlier Zkae/ZKee protocols are historical revisions of this project. Original reference attachments and historical PDFs retain their provenance.
+This public repository starts from a single snapshot of the private development repository's `main` (`166b713`, 29 November 2026). Commit identifiers and CI run numbers cited in the documentation refer to that private development repository and are kept as provenance. Tracked source paths now use `zkre` or explicit `legacy-` names. Historical `zkae.*` instruction mnemonics, APIs, cryptographic labels and paths inside the vendored v4 baseline remain unchanged for reproducibility. The earlier Zkae/ZKee protocols are historical revisions of this project. Original reference attachments and historical PDFs retain their provenance.
+
+## License
+
+Copyright 2026 Quside Technologies S.L.
+
+- Source code, scripts, build files, workflows and patches: [Apache License 2.0](LICENSE).
+- Prose documentation (Markdown and LaTeX sources), the papers in `pdf/` and `docs/references/`, and the slide decks in `deck/`: [Creative Commons Attribution 4.0 International](LICENSE-docs).
+
+Pinned upstream projects (Spike, Salus, QEMU and their submodules) are fetched at build time and keep their own licenses; the patches in `integration/` apply to them under those licenses.
