@@ -1,0 +1,17 @@
+/* Experimental RV64 system-only adapter. No guest or U-mode access. */
+#include "qemu/osdep.h"
+#include "cpu.h"
+#include "internals.h"
+#include "exec/exec-all.h"
+#include "exec/helper-proto.h"
+
+extern uint64_t zkre_model_exec(void **state, unsigned op, uint64_t a, uint64_t b);
+
+target_ulong HELPER(zkae)(CPURISCVState *env, target_ulong a,
+                         target_ulong b, uint32_t op)
+{
+    if (env->zkae_disabled || env->priv < PRV_S || env->virt_enabled || env->misa_mxl != MXL_RV64) {
+        riscv_raise_exception(env, RISCV_EXCP_ILLEGAL_INST, GETPC());
+    }
+    return zkre_model_exec(&env->zkae_state, op, a, b);
+}

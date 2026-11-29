@@ -1,0 +1,81 @@
+name: ZKre Linux seed contract
+on:
+  push:
+    branches: [main, 'codex/zkre-*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seed-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host and freestanding RISC-V tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool device-tree-compiler libboost-regex-dev libboost-system-dev libsodium-dev pkg-config python3-venv gcc-riscv64-unknown-elf
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r integration/requirements.txt
+      - name: Restore pinned simulator
+        id: spike-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/zkre-tools
+          key: ubuntu24-spike-c54717c22e89de5338e2b30ec540b7035ac6c634-O0-v1
+      - name: Build pinned Spike
+        if: steps.spike-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/riscv-software-src/riscv-isa-sim.git /tmp/zkre-spike
+          git -C /tmp/zkre-spike checkout --detach c54717c22e89de5338e2b30ec540b7035ac6c634
+          git -C /tmp/zkre-spike submodule update --init --recursive
+          mkdir /tmp/zkre-spike/build
+          cd /tmp/zkre-spike/build
+          ../configure --prefix=/tmp/zkre-tools CXXFLAGS='-O0 -g0'
+          make -j2
+          make install
+      - name: Save pinned simulator before running project tests
+        if: steps.spike-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/zkre-tools
+          key: ubuntu24-spike-c54717c22e89de5338e2b30ec540b7035ac6c634-O0-v1
+      - name: Test actual seed instructions and independent binding oracle
+        run: |
+          export PATH="/tmp/zkre-tools/bin:$PATH"
+          riscv64-unknown-elf-gcc --version
+          make -C zkre test SPIKE_INC=/tmp/zkre-tools/include
+      - name: Run historical Python model regressions
+        run: cd mini-zkre && ../.venv/bin/python -m pytest -q
+  salus-signed-seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Salus and QEMU build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config ninja-build libglib2.0-dev libpixman-1-dev libsodium-dev libfdt-dev python3-venv curl git device-tree-compiler
+      - name: Restore build downloads
+        uses: actions/cache@v4
+        with:
+          path: integration/build/bazel-cache
+          key: salus-linux-27b8d1d-seed-v1
+      - name: Prepare pinned Salus and QEMU seed overlays
+        run: bash integration/salus_zkre/linux_setup.sh
+      - name: Build real Salus and QEMU
+        run: .venv/bin/python integration/salus_zkre/run.py build
+      - name: Verify signed seed flow and negative controls
+        run: |
+          .venv/bin/python -m pytest -q integration/tests/test_salus_seed.py
+          .venv/bin/python integration/salus_zkre/run.py demo
+      - name: Preserve build and signed-flow evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salus-signed-seed-evidence
+          path: |
+            integration/build/salus-zkre-*.log
+            integration/build/salus-zkre-*.json
+            integration/build/salus-zkre-*.der
