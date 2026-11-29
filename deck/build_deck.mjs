@@ -172,10 +172,10 @@ function command(s,str,y,h=60,size=23){rect(s,56,y,1168,h,C.ink);t(s,str,76,y+13
 {
 let s=base(0,'Demo preparation','Validated host: Apple Silicon. Complete the toolchain and Salus setup before the session.');
 let a=box(s,'Repository + history','Use the main branch',56,226,350,105);let b=box(s,'Toolchain + packages','Spike, RV64 GCC, pk, libsodium',466,226,350,105);let c=box(s,'Salus + QEMU','Pinned setup in the run guide',876,226,348,105);link(s,a,b);link(s,b,c);
-command(s,'git clone --branch main https://github.com/joseramasa/zkae.git',369,61,23);
-command(s,'cd zkae\npython3 -m venv .venv\n.venv/bin/python -m pip install -r integration/requirements.txt',445,124,22);
+command(s,'git clone --branch main https://github.com/Quside-Technologies/zkre.git',369,61,23);
+command(s,'cd zkre\npython3 -m venv .venv\n.venv/bin/python -m pip install -r integration/requirements.txt',445,124,22);
 t(s,'First-time Salus setup: integration/README.md → Real Salus baseline → ZKee in real Salus',56,596,1168,53,23,C.ink,true);
-note(s,'Source: integration/README.md. Use authorized Quside GitHub access while the repository is private. Clone without --depth: integration needs git object 1480c5f0b16eba1f0709bec42279c6b2825e95f9. The run guide contains exact pinned Bazel checksum, QEMU 10.0.0 configuration, baseline setup and diagnostic build-legacy-zkre configuration. Dependencies include GLib, pixman, pkg-config, Ninja and Python 3.12. Toolchain paths on other hosts require configuration; the diagnostic build runner currently targets Apple Silicon. These slides are the presentation run sequence, not a replacement for first-time setup.');
+note(s,'Source: integration/README.md. The v4 integration baseline is vendored in integration/baseline-v4/. The run guide contains exact pinned Bazel checksum, QEMU 10.0.0 configuration, baseline setup and diagnostic build-legacy-zkre configuration. Dependencies include GLib, pixman, pkg-config, Ninja and Python 3.12. Toolchain paths on other hosts require configuration; the diagnostic build runner currently targets Apple Silicon. These slides are the presentation run sequence, not a replacement for first-time setup.');
 }
 {
 let s=base(0,'Demo 1: key generation and secret release','Folder: demos/1-key-secret-release/   •   Start from the repository root after prerequisite setup.');

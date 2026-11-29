@@ -171,7 +171,7 @@ The next end-to-end port must test denied U/VS reads, normal seed use outside
 transactions, BIST/DEAD suppression, context switching, asynchronous alarms,
 capture interruption and reset. A sequential single-hart Spike result does not
 establish speculative retirement safety or a Linux Salus boot. The new seed
-experiment has separately passed [clean Linux CI](https://github.com/joseramasa/zkae/actions/runs/46248934806);
+experiment has separately passed [clean Linux CI](https://github.com/Quside-Technologies/zkre/actions/workflows/zkre-linux.yml);
 the [validation record](linux_demo.md#recorded-validation--29-november-2026)
 distinguishes that result from the platform work still pending.
 
@@ -861,20 +861,17 @@ requirements. Milestones 5–6 remain future work in real Salus.
 ### 7.1 Working example in this repository
 
 ```sh
-git clone <your-authorized-ZKee-repository-url> zkae
-cd zkae
-git checkout <the-reviewed-integration-branch-or-commit>
-git fetch origin 1480c5f0b16eba1f0709bec42279c6b2825e95f9
+git clone https://github.com/Quside-Technologies/zkre.git
+cd zkre
 python3 -m venv .venv
 .venv/bin/python -m pip install -r integration/requirements.txt
 make -C integration demo
 make -C integration test
 ```
 
-The authorized repository is `https://github.com/joseramasa/zkae.git`; the
-integration baseline was published on `arch/security-architecture-review` at
-`7c1b8ea`. Access uses the Quside account. Select the reviewed revision when
-reproducing; new local work is not automatically pushed by these commands.
+The v4 integration baseline (reviewed revision `1480c5f`, published in the
+private development repository at `7c1b8ea`) is vendored in `integration/baseline-v4/`
+and checked against pinned SHA-256 hashes.
 
 Required tooling: RV64 GNU compiler, Spike with extension headers, RV64
 riscv-pk, host C++ compiler, libsodium, and the pinned Python dependencies.

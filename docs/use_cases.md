@@ -2,12 +2,8 @@
 
 ## Inventory before the v5 update
 
-Local starting point: `94ed4f4`, existing `joseramasa/zkae` repository.
+Local starting point: `94ed4f4` in the private development repository.
 Two working documentation edits in the specification and run guide were retained.
-Remote freshness could not be established: both connected GitHub and local Git
-returned Repository not found on 29 September 2026. No visibility change occurred. On 30 September, authenticated Quside access
-confirmed the same private repository and `main` at `94ed4f4`; the earlier
-404 was an account-access issue.
 
 | Existing artifact | Existing coverage | Use in this update |
 |---|---|---|

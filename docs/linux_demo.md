@@ -3,7 +3,7 @@
 Target host: **Ubuntu 24.04, x86_64**. Run from a full clone of this repository.
 These are the primary reproduction instructions; they do not require Homebrew.
 The new seed experiment and original Python model pass on a clean Ubuntu 24.04
-GitHub runner: [Linux validation run](https://github.com/joseramasa/zkae/actions/runs/46248934806).
+GitHub runner: Linux validation run 46248934806 (private development repository); current runs: [zkre-linux](https://github.com/Quside-Technologies/zkre/actions/workflows/zkre-linux.yml).
 That earlier run validates section 1. Section 3 is the new signed seed port,
 with a separate Linux CI job; legacy v5 execution evidence remains separate.
 
@@ -145,7 +145,7 @@ validation or production attestation assurance.
 
 ### Signed seed port validation
 
-[Ubuntu 24.04 signed-flow run 46261372783](https://github.com/joseramasa/zkae/actions/runs/46261372783)
+Ubuntu 24.04 signed-flow run 46261372783 (private development repository)
 passed at code revision `6c0c077` on 29 November 2026. Both workflow jobs passed.
 The `salus-signed-seed-evidence` artifact contains the build/source hash records,
 boot logs, signed DER certificates and `salus-zkre-results.json`.

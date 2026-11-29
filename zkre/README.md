@@ -93,11 +93,11 @@ The Spike adapter also supplies `read_for_write()` for newer simulator revisions
 an internal read-modify-write backing-value query must not draw another sample.
 
 The original native test, 12 seed/oracle cases and 88 historical Python tests passed
-on [clean Ubuntu 24.04 CI](https://github.com/joseramasa/zkae/actions/runs/46248934806).
+on [clean Ubuntu 24.04 CI](https://github.com/Quside-Technologies/zkre/actions/workflows/zkre-linux.yml).
 See the [validation record](../docs/linux_demo.md#recorded-validation--29-november-2026)
 for exact scope and revisions.
 
-The [Linux-validated](https://github.com/joseramasa/zkae/actions/runs/46261372783)
+The [Linux-validated](https://github.com/Quside-Technologies/zkre/actions/workflows/zkre-linux.yml)
 `integration/salus_zkre/` target uses this engine in QEMU with a real
 Salus collector and signer. It stages the full challenge and protected subject;
 `context_demo.c` exercises the same transcript in Spike. See the integration

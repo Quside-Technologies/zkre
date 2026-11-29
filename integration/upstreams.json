@@ -1,8 +1,8 @@
 {
   "zkae_v4": {
-    "repository": "https://github.com/joseramasa/zkae",
+    "repository": "vendored in integration/baseline-v4 (from the private development repository)",
     "revision": "1480c5f0b16eba1f0709bec42279c6b2825e95f9",
-    "role": "Executable v4 Spike baseline; local git object used by build"
+    "role": "Executable v4 Spike baseline; vendored copy used by build"
   },
   "cove_specification": {
     "repository": "https://github.com/riscv-non-isa/riscv-ap-tee",

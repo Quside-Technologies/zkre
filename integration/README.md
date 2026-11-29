@@ -65,17 +65,9 @@ make -C integration test
 ```
 
 The build extracts the reviewed v4 extension at
-`1480c5f0b16eba1f0709bec42279c6b2825e95f9` from **local git objects** into
-`integration/build/baseline/`. It then applies `patches/legacy-v5.patch` to the same model, yielding v5/224-byte captures. It does not switch branches. A new clone must
-contain that commit; use your authorized remote to fetch it if necessary:
-
-```sh
-git fetch origin 1480c5f0b16eba1f0709bec42279c6b2825e95f9
-```
-
-If the remote is private/unavailable, obtain access or an authorized mirror
-containing the commit. The implementation cannot reconstruct a missing git
-object from the abbreviated revision. `build/baseline.json` records SHA-256
+`1480c5f0b16eba1f0709bec42279c6b2825e95f9` from the vendored copy in
+`integration/baseline-v4/` (checked against pinned SHA-256) into
+`integration/build/baseline/`. It then applies `patches/legacy-v5.patch` to the same model, yielding v5/224-byte captures. It does not switch branches or need git history. `build/baseline.json` records SHA-256
 hashes of the baseline, v5 patch and materialized source files used.
 
 On Linux the defaults discover Spike's include directory from its executable
