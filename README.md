@@ -231,4 +231,4 @@ Copyright 2026 Quside Technologies S.L.
 - Source code, scripts, build files, workflows and patches: [Apache License 2.0](LICENSE).
 - Prose documentation (Markdown and LaTeX sources), the papers in `pdf/` and `docs/references/`, and the slide decks in `deck/`: [Creative Commons Attribution 4.0 International](LICENSE-docs).
 
-Pinned upstream projects (Spike, Salus, QEMU and their submodules) are fetched at build time and keep their own licenses; the patches in `integration/` apply to them under those licenses.
+Pinned upstream projects (Spike, Salus, QEMU and their submodules) are fetched at build time and keep their own licenses.
