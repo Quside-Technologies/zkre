@@ -1,199 +1,72 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {pathToFileURL} from 'node:url';
+import {pathToFileURL,fileURLToPath} from 'node:url';
 const require=createRequire(process.env.ARTIFACT_TOOL_NODE_MODULES ? path.join(process.env.ARTIFACT_TOOL_NODE_MODULES,'runtime.cjs') : import.meta.url);
 const {Presentation,PresentationFile}=await import(pathToFileURL(require.resolve('@oai/artifact-tool')).href);
-const out=process.argv[2]||path.dirname(new URL(import.meta.url).pathname);await fs.mkdir(out,{recursive:true});
+const out=path.resolve(process.argv[2]||path.dirname(fileURLToPath(import.meta.url)));
+await fs.mkdir(out,{recursive:true});
 const p=Presentation.create({slideSize:{width:1280,height:720}});
-const C={bg:'#F7F8FA',ink:'#162B3A',teal:'#007E87',pale:'#DFF2F0',blue:'#275EA5',light:'#E7EEF9',muted:'#5B6B79',line:'#A9BAC5',red:'#AF3E40',rose:'#F8E8E6',white:'#FFFFFF'};
+const C={bg:'#F7F8FA',ink:'#162B3A',teal:'#007E87',pale:'#DFF2F0',blue:'#275EA5',light:'#E7EEF9',muted:'#5B6B79',line:'#A9BAC5',red:'#AF3E40',white:'#FFFFFF'};
 function rect(s,x,y,w,h,fill=C.white,stroke='none'){return s.shapes.add({geometry:'rect',position:{left:x,top:y,width:w,height:h},fill,line:{fill:stroke,width:stroke==='none'?0:1.5}});}
 function t(s,str,x,y,w,h=45,size=24,color=C.ink,bold=false){let a=rect(s,x,y,w,h,'none');a.text=str;a.text.style={typeface:'Arial',fontSize:size,color,bold,autoFit:'none'};return a;}
-function box(s,title,sub,x,y,w=240,h=110,color=C.teal){let a=rect(s,x,y,w,h,C.white,color);rect(s,x,y,6,h,color);t(s,title,x+20,y+17,w-34,40,22,color,true);if(sub)t(s,sub,x+20,y+59,w-34,h-60,18,C.muted);return a;}
-function link(s,a,b,from='right',to='left',color=C.teal){let c=s.shapes.connect(a,b,{kind:'straight',fromSide:from,toSide:to,line:{fill:color,width:2.5,style:'solid'},tail:{type:'triangle',width:'med',length:'med'}});c.bringToFront();return c;}
-function base(k,title,sub){let s=p.slides.add();s.background.fill=C.bg;t(s,'ZKee — Entropy Evidence',56,25,1000,30,18,C.teal,true);t(s,title,56,78,1170,70,38,C.ink,true);t(s,sub,56,151,1170,55,21,C.muted);rect(s,56,665,1168,1,C.line);t(s,'RISC-V · Salus / TSM and verifier path',56,679,1080,26,15,C.muted);t(s,String(p.slides.items.length).padStart(2,'0'),1170,675,55,30,19,C.teal,true);return s;}
-function note(s,str){s.speakerNotes.textFrame.setText(str);}
-// Problem and concept, adapted from the original ZKae.pdf, pages 2-4.
-{
-let s=base(0,'Why entropy evidence matters','Secure applications receive random bytes with little context about the source during use.');
-let a=box(s,'Application','Key generation or confidential workload',56,250,350,120);
-let b=box(s,'Randomness API','Library, driver or hardware interface',466,250,350,120);
-let c=box(s,'Random bytes','Input to a cryptographic operation',876,250,348,120);
-link(s,a,b);link(s,b,c);
-t(s,'What the bytes alone do not tell the verifier',56,421,1168,42,28,C.teal,true);
-t(s,'Which source supplied them?\nWhat did it report during use?',56,480,530,92,26);
-t(s,'Is the report fresh?\nDoes it belong to this operation?',666,480,550,92,26);
-t(s,'Static validation provides context. Runtime evidence describes the particular use.',56,607,1168,42,23,C.muted);
-note(s,'Adapted from the user-supplied original ZKae.pdf, page 2: The need for entropy evidence. Ordinary randomness APIs generally return bytes without the proposed per-operation source evidence. This does not assert that all existing interfaces lack status or health tests. Static validation and authenticated runtime source reports have complementary roles; neither proves unpredictability.');
-}
-{
-let s=base(0,'Platform and on-chip entropy evidence','Conventional TRNGs and quantum entropy sources can use the same evidence semantics.');
-let a=box(s,'External device','Platform entropy source',56,230,290,106);
-let b=box(s,'SPDM','Authenticated evidence retrieval',402,230,310,106);
-let c=box(s,'On-chip source','Entropy within a processor',56,394,290,106);
-let d=box(s,'ZKee + collector','Capture, bind and sign reports',402,394,310,106);
-let e=box(s,'Verifier appraisal','Evidence + trusted references + policy',840,310,384,134,C.blue);
-link(s,a,b);link(s,c,d);link(s,b,e);link(s,d,e);
-t(s,'DICE can provide platform identity. CoVE / Salus supplies the trusted workload context.',56,540,1168,58,24,C.ink,true);
-t(s,'RATS defines the appraisal roles. External entropy mappings still need a profile.',56,612,1168,37,22,C.muted);
-note(s,'Original ZKae.pdf pages 3-4 motivate reuse of DICE and confidential-computing frameworks. Extended with the agreed complementary external-device SPDM and integrated-source ZKee architecture. DICE is an identity/key hierarchy, not by itself a runtime collection API. SPDM does not by itself standardize entropy claims or sample binding. This repository demonstrates ZKee/Salus, not a production SPDM entropy implementation. References: README.md; docs/integration_specification.md; https://www.rfc-editor.org/rfc/rfc9334.html ; https://trustedcomputinggroup.org/resource/dice-concise-evidence-binding-for-spdm/');
-}
-{
-let s=base(0,'An example of entropy evidence','Illustrative source reports for a key-generation request, with policy applied by a verifier.');
-t(s,'STATIC SOURCE CLAIM',56,230,540,34,19,C.teal,true);
-t(s,'Profile identifies source and estimator\nStatic h-min: about 0.95 bits per bit\nLive-estimator capability: present',56,278,580,136,25);
-t(s,'REPORT FOR THIS OPERATION',684,230,540,34,19,C.blue,true);
-t(s,'Live h-min: about 0.92 bits per bit\nHealth: no reported interval failure\nChallenge, operation and sample binding',684,278,540,136,25);
-rect(s,56,448,1168,2,C.line);
-let a=box(s,'Authenticated report','Signature, freshness and binding',56,486,350,104);
-let b=box(s,'Verifier policy','Trusted profile and health rules',466,486,350,104);
-let c=box(s,'Decision','Accept or reject the request',876,486,348,104,C.blue);link(s,a,b);link(s,b,c);
-t(s,'No live estimator means unavailable, not a static figure copied into a live field.',56,613,1168,36,22,C.muted);
-note(s,'Illustrative values from Jordi’s structure proposal and docs/references/legacy-entropy-evidence-structure-v6.pdf section 6: Q8.8 0x00F3 and 0x00EC approximate 0.95 and 0.92. These are not measurements or certification of the demo source. A signature authenticates the source report; it does not establish the physical estimate is true. Acceptance also depends on independent trusted information and explicit policy. No default entropy floor. Source context: original ZKae.pdf page 2.');
-}
-{
-let s=base(0,'Why an architectural interface?','The design couples entropy delivery to protected evidence state.');
-let a=box(s,'Deliver a sample','Update protected operation binding',56,259,350,125);
-let b=box(s,'Capture the interval','Freeze one coherent evidence bank',466,259,350,125);
-let c=box(s,'Collect for attestation','Respect domain ownership and lifecycle',876,259,348,125);link(s,a,b);link(s,b,c);
-t(s,'The current proposal expresses this contract with four register-only operations.',56,434,1168,72,29,C.ink,true);
-t(s,'A CSR or MMIO design could provide equivalent semantics. It would still need\nprotected updates, atomic capture, access control and defined virtualization behavior.',56,527,1168,81,24,C.muted);
-t(s,'The existing Zkr seed CSR supplies entropy and status; ZKee adds the evidence contract.',56,617,1168,34,21,C.teal,true);
-note(s,'Sources: README.md, security_architecture.md, privilege_domain.md, docs/integration_specification.md. The choice of instructions is a proposal, not a claim of necessity over CSR/MMIO or a benchmarked performance benefit. Zkr seed already supplies operational status: https://docs.riscv.org/reference/isa/unpriv/scalar-crypto.html . Hardware signing and CBOR serialization are outside the proposed instructions.');
-}
-
-// Concept
-{
-let s=base(0,'ZKee: evidence about the entropy you use','A proposed RISC-V interface for source identity, reported health and entropy-use binding.');
-let src=box(s,'Entropy source','Produces samples and reports state',56,330,310,126);
-let op=box(s,'ZKee instructions','Sample, inspect and capture',482,330,310,126);
-let use=box(s,'Trusted consumer','Uses entropy for an operation',914,330,310,126);
-link(s,src,op);link(s,op,use);
-t(s,'rnd',501,270,83,45,27,C.teal,true);t(s,'est',584,270,83,45,27,C.teal,true);t(s,'info',667,270,83,45,27,C.teal,true);t(s,'ctrl',750,270,100,45,27,C.teal,true);
-t(s,'Which source?  What state?  Which operation and delivered samples?',56,514,1168,57,28,C.ink,true);
-t(s,'Platform attestation authenticates the report. The verifier decides whether to accept it.',56,592,1168,55,23,C.muted);
-note(s,'Source: README.md; docs/integration_specification.md. Four proposed custom instructions retain zkae.* code aliases. The extension holds no signing key and performs no CBOR serialization. A binding accumulator covers nonce, operation identity and delivered entropy samples. The current implementation uses synthetic entropy. Evidence records authenticated source reports; it cannot prove physical entropy quality.');
-}
-// 1 — ecosystem and trust boundary
-{
-let s=base(1,'From entropy source to a remote decision','A trusted workload requests evidence. A remote verifier authenticates and appraises it.');
-rect(s,56,231,840,325,C.pale);t(s,'RISC-V PLATFORM',78,245,780,30,17,C.teal,true);
-let a=box(s,'Entropy source','Health + samples',80,330,225,120);
-let b=box(s,'ZKee','Coherent evidence bank',350,330,235,120);
-let c=box(s,'Salus / TSM','Collect + sign',630,330,240,120);
-let d=box(s,'Remote verifier','Authenticate + appraise',946,330,277,120,C.blue);
-link(s,a,b);link(s,b,c);link(s,c,d,'right','left',C.blue);
-t(s,'source state',301,296,170,30,17,C.muted);t(s,'224 bytes',578,296,150,30,17,C.muted);t(s,'signed evidence',898,469,280,30,18,C.blue);
-t(s,'Guest requests and forwards evidence',80,497,760,34,24,C.teal,true);
-t(s,'ZKee records source evidence. The platform signs it. Verifier policy decides acceptance.',56,594,1168,48,25,C.ink,true);
-note(s,'Sources: docs/integration_specification.md; docs/use_cases.md. This architecture reuses the existing Salus SBI evidence and certificate path. The guest requests and forwards the response; the horizontal edge abstracts that transport. Current demo uses QEMU-modeled entropy, disclosed test samples and a locally enrolled reference CDI key. It is a software diagnostic prototype, not production hardware or a full DICE chain validator.');
-}
-// Broader existing application use cases
-{
-let s=base(0,'Where entropy evidence can be used','Existing application use cases. The next slide narrows the focus to the two demonstrated evidence flows.');
-t(s,'APPLICATION',56,218,410,32,18,C.teal,true);t(s,'DECISION OR ACTION',475,218,420,32,18,C.teal,true);t(s,'CURRENT COVERAGE',931,218,293,32,18,C.blue,true);
-const rows=[
-['Key generation + secret release','Release a secret to an accepted key','Host-model round trip'],
-['Public-sample diagnostics','Recompute sample binding remotely','Host model + Salus'],
-['Continuous health supervision','Respond to failures or missing reports','Host-model checkpoints'],
-['DRBG seed provenance','Reject bad seeds or reseed crossings','Seed checks tested'],
-['Platform admission','Admit or quarantine a platform','Admission service remains']
-];
-rows.forEach((r,i)=>{let y=266+i*70;let a=rect(s,56,y,379,56,C.pale);t(s,r[0],68,y+12,355,42,21,C.ink,true);let b=rect(s,475,y,416,56,C.white);t(s,r[1],487,y+12,392,42,20,C.ink);link(s,a,b);t(s,r[2],931,y+12,i<2?254:293,46,20,r[0]==='Platform admission'?C.muted:C.blue,true);});
-for(let i=0;i<2;i++){ t(s,'▶',1190,278+i*70,34,35,23,C.teal,true); }
-note(s,'Source: docs/integration_specification.md section 3.2, existing use cases. Key/secret release: Spike/host-model key binding, possession proof and encrypted round trip; production guest/broker and result transport remain. Supervision: sticky failure, recovery, skipped checkpoints and timeout in host model; real scheduler, durable logs, trend rules and enforcement remain. DRBG: bad-seed/healthy-capture and cross-reseed rejection tested; production secret-output DRBG integration remains. Platform admission: source checks exist in lab; actual admission/quarantine service remains. Public-sample diagnostics: existing host model and real Salus guest/SBI/certificate integration, with synthetic disclosed samples; disclosure is unsuitable for secret key material. Device-without-CoVE contracts are also documented in section 3.2 but are not an additional implemented demo.');
-}
-// Selected existing use cases
-{
-let s=base(0,'Two use cases for the demo','Demo 1: key generation and secret release. Demo 2: public-sample diagnostics in Salus.');
-t(s,'DEMO 1: KEY GENERATION AND SECRET RELEASE',56,239,1110,36,21,C.teal,true);
-let a=box(s,'Consumer keygen','Key-bound entropy evidence',56,292,330,112);
-let b=box(s,'Verifier appraisal','Identity, binding and policy',448,292,330,112);
-let c=box(s,'Encrypted secret','Release to the accepted key',840,292,384,112);link(s,a,b);link(s,b,c);
-t(s,'DEMO 2: PUBLIC-SAMPLE DIAGNOSTICS IN SALUS',56,440,1110,36,21,C.blue,true);
-let d=box(s,'Guest request','Challenge and VM subject',56,493,330,112,C.blue);
-let e=box(s,'Salus collection','Signed bank and test samples',448,493,330,112,C.blue);
-let f=box(s,'Host verifier','Signature, binding and health',840,493,384,112,C.blue);link(s,d,e,'right','left',C.blue);link(s,e,f,'right','left',C.blue);
-note(s,'Sources: docs/use_cases.md and docs/integration_specification.md section 3.2. Demo 1 runs key generation, proof of possession and encrypted secret release in the Spike/host model. Demo 2 executes the real Salus guest/SBI/certificate diagnostic path with disclosed synthetic samples and independent host appraisal. Salus private guest key generation and secret-return transport remain unimplemented.');
-}
-// 2 — sequence
-{
-let s=base(2,'A workload request becomes signed evidence','The guest supplies a challenge. Salus controls collection and derives the subject identity.');
-const xs=[76,381,686,991];const names=['TVM guest','Salus / TSM','ZKee bank','Host verifier'];
-xs.forEach((x,i)=>{rect(s,x,226,215,54,i===3?C.blue:C.teal);t(s,names[i],x+12,237,197,35,23,C.white,true);rect(s,x+107,290,2,315,C.line);});
-function msg(a,b,y,label,color=C.teal){let aa=rect(s,xs[a]+105,y,4,4,color),bb=rect(s,xs[b]+105,y,4,4,color);link(s,aa,bb,b>a?'right':'left',b>a?'left':'right',color);t(s,label,Math.min(xs[a],xs[b])+120,y-35,Math.abs(xs[b]-xs[a])-15,32,18,color,true);}
-msg(0,1,331,'1  GetEvidence(challenge)');msg(1,2,410,'2  Collect → seal → capture');msg(2,1,474,'3  Coherent snapshot');msg(1,0,542,'4  Signed certificate');msg(0,3,611,'5  Forward to verifier',C.blue);
-rect(s,400,344,280,32,C.pale);t(s,'Salus derives VM subject',410,348,265,29,17,C.teal);
-note(s,'Sources: integration/legacy_salus_zkre/collector.rs, guest.rs, prepare.py, verify.py. Salus copies the 64-byte challenge once; guest cannot supply bank or subject. Collector BEGIN/ABSORB/SEAL uses eight disclosed diagnostic samples, CAPTURE reads all 224 bytes then RELEASE. Signed private ZKEESL02 payload (328 bytes) is carried in TCB-info vendorInfo through the existing Salus signer. Diagnostic slot zero is not a per-guest entropy service. Fixed regression challenge; host transport via diagnostic output.');
-}
-// 3 — bank schema
-{
-let s=base(3,'Static claims and live state','One coherent snapshot: 28 RV64 words · 224 bytes.');
-rect(s,56,237,720,80,C.teal);t(s,'EST · 22 words',78,256,480,45,28,C.white,true);
-rect(s,776,237,448,80,C.blue);t(s,'INFO · 6 words',798,256,398,45,28,C.white,true);
-let a=box(s,'Live observations','Current · interval · seed',56,366,340,133);let b=box(s,'Always visible','Health · alarms · changes',436,366,340,133);let c=box(s,'INFO[5] declaration','Static h-min · caps · estimator ID',816,366,408,133,C.blue);
-
-rect(s,56,539,720,82,C.pale);t(s,'Capability absent → corresponding live fields are zero',76,556,675,55,23,C.teal,true);
-rect(s,816,539,408,82,C.light);t(s,'Fixed for a source boot\nLive fields follow capabilities',834,550,375,64,21,C.blue,true);
-note(s,"Source: Jordi v5 proposal, docs/references/legacy-entropy-evidence-structure-v5.pdf; integration/bank.py; integration/patches/legacy-v5.patch. INFO[5] static_h_min Q8.8, capability bits EST and COND, profile-local estimator_id. Missing EST zeros live h-min/confidence; missing COND zeros conditioning fields in current, interval and seed copies. Empty-summary sentinels are preserved. Health, alarms and configuration changes are never gated. Static declaration is not a live measurement, capability is not current health; no ISA entropy floor.");
-}
-// 4 — verifier decision
-{
-let s=base(4,'Appraisal is a chain of explicit checks','A valid signature authenticates the report. It does not establish entropy quality by itself.');
-const labels=[['Authenticate','Enrolled signing key'],['Bind request','Challenge + subject'],['Check evidence','Binding + structure'],['Apply policy','Health + seed history']];let arr=[];
-labels.forEach((z,i)=>arr.push(box(s,z[0],z[1],56+i*296,291,260,120,i===3?C.blue:C.teal)));arr.slice(0,-1).forEach((a,i)=>link(s,a,arr[i+1]));
-
-// Reference inputs for appraisal
-rect(s,410,210,505,65,C.light);t(s,'Trusted profiles + relying-party policy',428,225,470,37,22,C.blue,true);
-let reject=box(s,'REJECT','Any required check fails',353,508,318,103,C.red);let accept=box(s,'ACCEPT','All required checks pass',906,508,318,103,C.teal);
-arr.slice(0,3).forEach(a=>link(s,a,reject,'bottom','top',C.red));link(s,arr[3],accept,'bottom','top');link(s,arr[3],reject,'bottom','right',C.red);
-note(s,'Sources: integration/verifier.py, bank.py, legacy_salus_zkre/verify.py. Verifier uses the local enrolled reference CDI public key, expected challenge and subject, disclosed samples and coherent bank; S1/S2 checks and health/seed policy follow. Independently supplied trusted profile data supports endorsement comparison, not production endorsement authentication/revocation. No implicit minimum entropy floor. Production DICE trust chain validation is not implemented.');
-}
-// 5 — outcome timeline
-{
-let s=base(5,'Recovery must not erase a past failure','The demo checks interval and seed history, not only the latest healthy reading.');
-const rows=[{y:262,label:'Healthy run',a:'Healthy',b:'Healthy',c:'Healthy',v:'ACCEPT',bad:false},{y:386,label:'Failure + recovery',a:'Healthy',b:'Failure',c:'Recovered',v:'REJECT',bad:true},{y:510,label:'Bad seed history',a:'Bad seed',b:'Healthy',c:'Healthy',v:'REJECT',bad:true}];
-rows.forEach(r=>{t(s,r.label,56,r.y+22,242,65,24,C.ink,true);let cells=[];[r.a,r.b,r.c].forEach((q,j)=>{const red=q==='Failure'||q==='Bad seed';let a=rect(s,322+j*213,r.y,173,78,red?C.rose:C.pale);t(s,q,334+j*213,r.y+24,150,40,23,red?C.red:C.teal,true);cells.push(a);});link(s,cells[0],cells[1]);link(s,cells[1],cells[2]);rect(s,1010,r.y,214,78,r.bad?C.red:C.teal);t(s,r.v,1034,r.y+22,174,43,27,C.white,true);link(s,cells[2],s.shapes.items[s.shapes.items.length-2]);});
-t(s,'Known limits: dishonest reporting and post-conditioner Trojan output remain accepted.',56,616,1168,36,21,C.muted);
-note(s,'Source: integration/legacy_salus_zkre/run.py, tests/test_v5.py. Seven scenarios: healthy and static-only accepted; static-only-bad-seed, failure-recovery, bad-seed rejected; lying-report and trojan accepted known limits. Timeline is a conceptual explanation of history semantics, not a literal instruction trace. Regression checks also reject invalid signature, key, nonce, subject and replay. Signed evidence does not prove unpredictability.');
-}
-// 6 — established demo/application boundary
-{
-let s=base(6,'The demos cover two parts of the story','Keep the application motivation connected to the verified Salus evidence path.');
-t(s,'SALUS / QEMU · IMPLEMENTED',56,230,1150,32,18,C.teal,true);let aa=[];
-[['Guest request','64-byte challenge'],['Trusted collection','Bank + test samples'],['Signed certificate','Salus signer'],['Host appraisal','Seven source scenarios']].forEach((z,i)=>aa.push(box(s,...z,56+296*i,279,260,109)));aa.slice(0,-1).forEach((a,i)=>link(s,a,aa[i+1]));
-t(s,'HOST MODEL · APPLICATION FLOW',56,423,1150,32,18,C.blue,true);let bb=[];
-[['Consumer keygen','Key-bound evidence'],['Verifier accepts','Evidence + policy'],['Encrypted secret','Relying party releases'],['Consumer decrypts','Round trip completes']].forEach((z,i)=>bb.push(box(s,...z,56+296*i,469,260,109,C.blue)));bb.slice(0,-1).forEach((a,i)=>link(s,a,bb[i+1],'right','left',C.blue));
-t(s,'Remaining Salus link: private guest key generation + secret-return transport.',56,611,1168,40,23,C.ink,true);
-note(s,'Sources: integration/demo.py and integration/legacy_salus_zkre/run.py; exact prerequisites and run commands: integration/README.md. Host model already demonstrates key-bound evidence and encrypted secret release; this is not implemented inside the real Salus guest. Salus diagnostic uses synthetic entropy, disclosed samples, a fixed challenge and local reference key enrollment. Run: make -C integration demo; make -C integration test; .venv/bin/python integration/legacy_salus_zkre/prepare.py; .venv/bin/python integration/legacy_salus_zkre/run.py build; .venv/bin/python integration/legacy_salus_zkre/run.py demo. Architecture: docs/integration_specification.md.');
-}
-// Preparation and live execution
-function command(s,str,y,h=60,size=23){rect(s,56,y,1168,h,C.ink);t(s,str,76,y+13,1128,h-18,size,C.white);}
-{
-let s=base(0,'Demo preparation','Validated host: Apple Silicon. Complete the toolchain and Salus setup before the session.');
-let a=box(s,'Repository + history','Use the main branch',56,226,350,105);let b=box(s,'Toolchain + packages','Spike, RV64 GCC, pk, libsodium',466,226,350,105);let c=box(s,'Salus + QEMU','Pinned setup in the run guide',876,226,348,105);link(s,a,b);link(s,b,c);
-command(s,'git clone --branch main https://github.com/Quside-Technologies/zkre.git',369,61,23);
-command(s,'cd zkre\npython3 -m venv .venv\n.venv/bin/python -m pip install -r integration/requirements.txt',445,124,22);
-t(s,'First-time Salus setup: integration/README.md → Real Salus baseline → ZKee in real Salus',56,596,1168,53,23,C.ink,true);
-note(s,'Source: integration/README.md. The v4 integration baseline is vendored in integration/baseline-v4/. The run guide contains exact pinned Bazel checksum, QEMU 10.0.0 configuration, baseline setup and diagnostic build-legacy-zkre configuration. Dependencies include GLib, pixman, pkg-config, Ninja and Python 3.12. Toolchain paths on other hosts require configuration; the diagnostic build runner currently targets Apple Silicon. These slides are the presentation run sequence, not a replacement for first-time setup.');
-}
-{
-let s=base(0,'Demo 1: key generation and secret release','Folder: demos/1-key-secret-release/   •   Start from the repository root after prerequisite setup.');
-command(s,'cd demos/1-key-secret-release\nmake build\nmake run',218,118,25);
-let a=box(s,'Spike capture','RV64 instructions + bank',56,343,260,114);let b=box(s,'Model consumer','Key generation + proof',352,343,260,114);let c=box(s,'Verifier + RP','Accept and encrypt secret',648,343,260,114);let d=box(s,'Consumer decrypts','Secret round trip succeeds',944,343,280,114);link(s,a,b);link(s,b,c);link(s,c,d);
-t(s,'Expected: “13 verdicts matched; secret-release round trip passed.”',56,492,1168,56,27,C.teal,true);
-t(s,'Also covers checkpoint degradation, recovery, missed checkpoints and replay controls.',56,559,1168,49,23,C.muted);
-t(s,'Output: integration/build/results.json',56,616,1168,36,22,C.blue,true);
-note(s,'Launcher: demos/1-key-secret-release/Makefile. Source: integration/demo.py and integration/README.md. This existing host-model demo uses real COSE Ed25519 signatures with a simplified model DICE chain and deterministic test data. It does not execute consumer key generation in a real TVM. Artifacts: integration/build/results.json, keygen-evidence.cbor, sealed-secret.bin. Open results.json to show passed/expected/accepted for each scenario.');
-}
-{
-let s=base(0,'Demo 2: Salus signed evidence','Folder: demos/2-salus-evidence/   •   Start from the repository root after prerequisite setup.');
-command(s,'cd demos/2-salus-evidence\nmake build\nmake run',218,118,25);
-let a=box(s,'Reference boot','Local key enrollment',56,343,260,114);let b=box(s,'Scenario boots','Guest request + certificate',352,343,260,114);let c=box(s,'Host verifier','Signature, binding, policy',648,343,260,114);let d=box(s,'Cross-check','QEMU / Spike byte equality',944,343,280,114);link(s,a,b);link(s,b,c);link(s,c,d);
-t(s,'Expected: seven source scenarios with QEMU / Spike byte equality.',56,492,1168,56,27,C.teal,true);
-t(s,'Synthetic samples, fixed challenge and local reference-key enrollment.',56,559,1168,49,23,C.muted);
-t(s,'Output: integration/build/legacy-salus-zkre-results.json',56,616,1168,36,22,C.blue,true);
-note(s,'Launcher: demos/2-salus-evidence/Makefile. Its build target prepares and builds the existing implementation, including the Spike comparison backend. Complete the documented QEMU build-legacy-zkre configuration first. Synthetic samples, fixed challenge and local reference-key enrollment. Source: integration/legacy_salus_zkre/run.py, prepare.py; integration/README.md. Build before the meeting. On a verified prepared build, only the demo command is needed live. The runner checks build hashes and rejects stale builds. It boots one reference enrollment plus seven scenarios, validates request failures and direct guest opcode denial, and checks byte equality against Spike. The challenge and entropy are synthetic regression inputs; locally enrolled reference CDI key rather than full production DICE chain.');
-}
-await(await PresentationFile.exportPptx(p)).save(path.join(out,'legacy-concept.pptx'));
-console.log('Created sixteen concept and demo slides.');
+function box(s,title,sub,x,y,w=260,h=140,color=C.teal){let a=rect(s,x,y,w,h,C.white,color);t(s,title,x+16,y+16,w-32,48,25,color,true);t(s,sub,x+16,y+68,w-32,h-76,22,C.ink);return a;}
+function link(s,a,b,from='right',to='left',color=C.teal){return s.shapes.connect(a,b,{kind:'straight',fromSide:from,toSide:to,line:{fill:color,width:2.5},tail:{type:'triangle',width:'med',length:'med'}});}
+function base(title,sub){let s=p.slides.add();s.background.fill=C.bg;t(s,'Zkre',56,25,200,30,19,C.teal,true);t(s,title,56,78,1168,66,38,C.ink,true);t(s,sub,56,151,1168,62,23,C.muted);rect(s,56,665,1168,1,C.line);t(s,'Quside Technologies S.L., Barcelona',56,681,1000,25,15,C.muted);t(s,String(p.slides.items.length).padStart(2,'0'),1170,678,54,29,18,C.teal,true);return s;}
+function note(s,ref,extra=''){s.speakerNotes.textFrame.setText('Sources: docs/zkre_entropy_evidence.tex; '+ref+'\n'+extra);}
+function footer(s,str){t(s,str,56,605,1168,50,22,C.muted);}
+function lines(s,items,x=56,y=248,w=1168,step=79){items.forEach(([h,b],i)=>{t(s,h,x,y+i*step,w,32,25,C.teal,true);t(s,b,x,y+i*step+35,w,48,23);});}
+function table(s,values,widths,top=235,height=340){let tb=s.tables.add({rows:values.length,columns:values[0].length,left:56,top,width:1168,height,columnWidths:widths,values});tb.borders.assign({fill:C.line,width:1});for(let r=0;r<values.length;r++)for(let c=0;c<values[0].length;c++){let cell=tb.getCell(r,c);cell.fill=r===0?C.teal:(r%2?C.white:C.bg);cell.text.style={typeface:'Arial',fontSize:22,color:r===0?C.white:C.ink,bold:r===0};}return tb;}
+function command(s,str,y=245,h=180){rect(s,56,y,1168,h,C.ink);t(s,str,78,y+18,1120,h-30,25,C.white);}
+// 1
+{let s=base('Runtime evidence for Zkr entropy','A proposed RISC-V extension complementing the existing seed CSR');t(s,'Zkr delivers entropy.\nZkre delivers evidence about the source\nand delivered samples.',56,248,1168,205,44,C.ink,true);t(s,'Suresh Sugumar · José Ramón Martínez Saavedra · Jordi Prieto · Carlos Abellán',56,473,1168,52,25);footer(s,'Research proposal and functional prototype. Naming and encodings are provisional.');note(s,'Paper title, status and provenance.','All authors: Quside Technologies S.L., Barcelona. Emails: ssugumar@quside.com; jmartinez@quside.com; jprieto@quside.com; cabellan@quside.com. Snapshot: 29 November 2026.');}
+// 2
+{let s=base('Why runtime evidence matters','Random-looking bytes do not explain their source, history or use.');lines(s,[['Source','Which source and configuration supplied the entropy?'],['Time and health','What did the source report during the operation, including failure and recovery?'],['Binding','Does this report belong to the samples and operation being approved?'],['Trust','Who authenticated it, and what independent reference data supports its claims?']],56,235,1168,83);footer(s,'Static validation and runtime reporting provide complementary information.');note(s,'README.md; paper Motivation.','Zkr already supplies health/status signaling and source quality obligations. A signed report does not prove unpredictability.');}
+// 3
+{let s=base('Zkr delivers; Zkre binds and captures','Existing software keeps using seed. Evidence collection is an explicit transaction.');let a=box(s,'Zkr seed','Entropy and operational status',56,265,350,150);let b=box(s,'Zkre state','Exactly-once binding for successful deliveries',466,265,350,150);let c=box(s,'Captured evidence','A stable snapshot for trusted collection',876,265,348,150);link(s,a,b);link(s,b,c);t(s,'ES16 adds a sample to the transcript. WAIT adds none.\nBIST and DEAD retain failure evidence.',56,468,1168,90,29);footer(s,'No new random-number instruction. No signing key or serialization inside Zkre.');note(s,'zkre/engine.h; zkre/spike_ext.cc; paper Relationship between Zkr and Zkre.','Zkr permission and destructive-read rules remain intact. CSRRW[I] rd=x0 suppresses read side effects; set/clear forms still read. Zkre adds no universal certification floor and does not weaken Zkr conformance requirements.');}
+// 4
+{let s=base('Why an architectural contract?','A CSR is already an ISA interface. The issue is the behavior it guarantees.');lines(s,[['Atomic delivery and binding','The delivered sample and its transcript update form one event.'],['Coherent capture','All evidence fields come from the same stable snapshot.'],['Protected ownership','Untrusted software cannot overwrite history or select another workload’s state.'],['Equivalent mechanisms are possible','Instructions, CSRs or protected MMIO must enforce the same contract.']],56,235,1168,83);footer(s,'The prototype explores custom control/readout operations; final encodings remain open.');note(s,'Paper Why an ISA interface?; toolchain/opcode_review.md.','No claimed speed advantage over an equivalent CSR design. Legacy opcode surveys do not reserve a standard encoding.');}
+// 5
+{let s=base('Evidence structure and the current seed capture','Jordi Prieto’s structure separates fixed entropy claims from live assessment.');
+table(s,[['Layer','Contents and relationship'],['Jordi’s richer profile · 224 bytes','Static capabilities and estimator identity; optional live telemetry; health reporting independent of optional estimator support'],['Current seed capture · 128 bytes','Identities, counts, alarms, validity and SHA-256 binding digest'],['Signed software envelope','Challenge and protected subject; public samples for diagnostic checks'],['Integration still required','Map richer telemetry onto the seed contract through a versioned profile']], [390,778],230,350);
+footer(s,'The seed capture is a foundation, not a compressed replacement for Jordi’s structure.');
+note(s,'Paper What the evidence contains; integration specification §2.1; legacy evidence structure v5/v6.','Jordi Prieto: Fixed Entropy Claim, Live Entropy Assessment. The legacy bank is 224 bytes; v6 is a document revision, not a new wire size. Current revision-2 capture is 128 bytes and diagnostic signed payload is 232 bytes. Rich telemetry and continuous checkpoint export remain unimplemented in the seed port. Optional estimator capability does not establish a current estimate; health is not gated by estimator support. Certification and source construction remain claims for external appraisal.');}
+// 6
+{let s=base('Three evidence lifecycles','Each answers a different question.');let a=box(s,'Boot','What did the source report at bring-up?',56,266,350,175);let b=box(s,'Transaction','What was delivered during this operation?',466,266,350,175);let c=box(s,'Continuous','What happened across successive service intervals?',876,266,348,175);t(s,'A boot report cannot establish later key provenance.\nA fresh transaction cannot fill a missing monitoring interval.',56,490,1168,92,28);footer(s,'Continuous source history must survive transaction restarts.');note(s,'security_architecture.md; paper Source history.','Zkr already latches nonfatal BIST until polled at least once. Zkre proposes retained history beyond that poll, scoped to consumers/report intervals. Independent monitoring and source-only checkpoint export are not completed by the current seed demo.');}
+// 7
+{let s=base('How RATS, DICE, CoVE and Zkre fit','Complementary responsibilities, not competing attestation systems.');table(s,[['Mechanism','Responsibility'],['IETF RATS','Attester, Verifier, Relying Party and information flow'],['TCG DICE','Measured identity and key-derivation foundation'],['RISC-V CoVE / Salus','Protected workload context and collection/signing service'],['Zkre','Entropy delivery binding and coherent evidence capture'],['External profile and policy','Field interpretation, trusted reference data and acceptance rules']],[330,838],230,350);footer(s,'DICE and CoVE do not automatically appraise entropy evidence.');note(s,'Paper How Zkre fits RATS, DICE and CoVE; docs/integration_specification.md.','DICE derivation is unchanged by adding runtime claims. CoVE is optional; protected firmware can collect without virtualization. Current Salus uses a private certificate payload, not a registered EAT/COSE interoperability profile.');}
+// 8
+{let s=base('From source report to application decision','The collector, Verifier and Relying Party have distinct jobs.');const a=box(s,'Source + Zkre','seed, binding and capture',56,315,260,155),b=box(s,'Collect and sign','Trusted firmware or Salus TSM',352,315,260,155),c=box(s,'Verifier','Identity, freshness, binding, policy',648,315,260,155,C.blue),d=box(s,'Decide and act','Relying Party authorizes action',944,315,280,155,C.blue);link(s,a,b);link(s,b,c);link(s,c,d,'right','left',C.blue);t(s,'Captured report',56,492,260,48,22,C.teal);t(s,'Signed Evidence',352,492,260,48,22,C.teal);t(s,'Attestation Result',648,492,280,48,22,C.blue);t(s,'Release / deny / alert',944,492,280,48,22,C.blue);t(s,'Fresh challenge and request arrive through the workload.',352,245,850,45,24);footer(s,'The platform signer may use a DICE-derived identity. Zkre does not sign or decide.');note(s,'Paper Figure 1; README.md End-to-end evidence flow.','Arrows abstract workload transport. Verifier uses trusted reference data and appraisal policy; Relying Party validates authenticated result and application policy.');}
+// 9
+{let s=base('Two complementary evidence paths','Source placement changes acquisition, not the need for trusted appraisal.');let a=box(s,'On-chip source','TRNG or QRNG',56,243,290,125),b=box(s,'Zkre + platform','Protected capture and signing',410,243,355,125),c=box(s,'External device','TRNG or QRNG',56,427,290,145),d=box(s,'SPDM path','Authentication and evidence retrieval',410,427,355,145),v=box(s,'Verifier','Source profile, reference data and policy',862,334,362,155,C.blue);link(s,a,b);link(s,c,d);link(s,b,v);link(s,d,v);footer(s,'SPDM still needs an entropy-specific profile and any required sample/operation binding.');note(s,'README.md One evidence story; paper Deployment and external-device evidence.','This repository does not implement a production SPDM entropy device. Shared semantics do not imply identical wire formats.');}
+// 10
+{let s=base('Use cases and the decisions they support','Evidence matters when a service can act on the appraisal result.');table(s,[['Use case','Decision','Current coverage'],['Key / secret release','Release only to an accepted key','Legacy host-model round trip'],['Continuous supervision','Block new work or request maintenance','Legacy model; service remains'],['DRBG provenance','Reject unsupported seed/reseed history','Legacy model checks'],['Platform admission','Admit, deny or quarantine','Application service remains'],['Public diagnostics','Validate binding and signed flow','Current Salus seed demo']],[310,430,428],230,350);footer(s,'Use cases are broader than the current prototype. Coverage is explicitly scoped.');note(s,'docs/use_cases.md; paper Use cases.','No calibrated ageing estimator, production admission service or private guest key generation is implemented by the seed port.');}
+// 11
+{let s=base('Key generation and secret release','The application flow is demonstrated in the legacy host model.');let a=box(s,'Consumer','Generate key; check binding locally',56,285,260,170),b=box(s,'Signed evidence','Associate challenge, workload and public key',352,285,260,170),c=box(s,'Verifier','Appraise evidence and key association',648,285,260,170,C.blue),d=box(s,'Key broker','Encrypt secret to accepted key',944,285,280,170,C.blue);link(s,a,b);link(s,b,c);link(s,c,d);t(s,'Proof of possession establishes control of the key.\nSecret entropy stays local.',56,500,1168,86,28);footer(s,'This flow is not private key generation inside the current Salus guest.');note(s,'demos/1-key-secret-release/README.md; integration/demo.py; paper use cases.','Legacy custom-rnd v5 model: thirteen matching verdicts and an encrypted secret-release round trip. Public key and digest alone do not prove how a secret key was generated.');}
+// 12
+{let s=base('The current Salus signed flow','Real Salus code under QEMU, with synthetic public diagnostic samples.');const xs=[56,352,648,944];['Guest','Salus collector','seed + Zkre','Salus signer'].forEach((q,i)=>box(s,q,['Request evidence','Derive subject','Bind and capture','Sign certificate'][i],xs[i],238,i===3?280:260,125));const steps=[['1','Guest requests evidence; Salus copies nonce and derives workload subject.'],['2','BEGIN / ABSORB / SEAL; poll seed for eight successful deliveries.'],['3','CAPTURE; read and validate immutable bank; RELEASE.'],['4','Sign diagnostic payload; guest forwards certificate to host Verifier.']];steps.forEach((z,i)=>{t(s,z[0],56,396+i*49,42,38,25,C.teal,true);t(s,z[1],106,396+i*49,1118,43,24);});footer(s,'Direct guest seed/evidence access is denied; the guest cannot submit a replacement bank.');note(s,'docs/integration_specification.md current opening sequence; integration/salus_zkre/collector.rs.','Existing GetEvidence SBI with private selector 0x5a4b5245. No new standard CoVE function. Laboratory SSEED reset fixture is not OpenSBI integration.');}
+// 13
+{let s=base('The current seed diagnostic format','Separate the capture bank from the signed software envelope.');table(s,[['Object','Contents','Size'],['Operation context','Full 64-byte challenge and protected subject','76 bytes'],['Revision-2 capture','Identity, counts, alarms, validity, SHA-256 digest','128 bytes'],['Signed diagnostic payload','Tag, challenge, subject, bank, public samples, reserved field','232 bytes']],[300,698,170],245,285);footer(s,'The legacy 224-byte telemetry bank is a different format, not this capture.');note(s,'docs/integration_specification.md Context, capture and signed format; integration/salus_zkre/verify.py.','Context up to 256 bytes supported. ZKRESL01 payload; full digest and indexed sample binding. Private public-sample diagnostic, not a production secret-entropy format.');}
+// 14
+{let s=base('Appraisal separates authenticity from quality','A valid signature is necessary but does not make the source truthful.');lines(s,[['Authenticate','Check the enrolled signing identity and signature.'],['Associate','Check challenge, protected subject, replay state and capture structure.'],['Check binding','Recompute public diagnostic transcript; private operations need protected local checks.'],['Apply policy and authorize','Verifier appraises reports; Relying Party validates the result and decides.']],56,235,1168,83);footer(s,'Unknown required evidence must not silently become a healthy result.');note(s,'integration/salus_zkre/verify.py; paper Software integration responsibilities.','Production: result audience, request, subject, key and expiry checks. Calibration, endorsement validation and persistent history remain integration responsibilities.');}
+// 15
+{let s=base('Failure, recovery and known trust limits','Seven scenario boots exercise the signed seed flow.');table(s,[['Scenario','Certificate','Appraisal'],['Healthy / WAIT','Yes','Accept'],['BIST then recovery','Yes, retaining alarm','Reject'],['DEAD / timeout','No','No usable evidence'],['Lying report / predictable output','Yes','Accept: known trust limit']],[520,295,353],240,320);footer(s,'Additional checks reject invalid signatures, keys, challenges, subjects and replays.');note(s,'integration/salus_zkre/run.py; docs/linux_demo.md Signed seed port validation.','Seven scenarios grouped into four rows. Known-limit acceptance is expected, not a missed test. DEAD/timeout cannot obtain a certificate.');}
+// 16
+{let s=base('Continuous supervision during service','A proposed monitoring path, not a completed seed-port feature.');const a=box(s,'Local source tests','Observe failures independently of applications',56,275,350,160),b=box(s,'Trusted scheduler','Request periodic and alarm-triggered checkpoints',466,275,350,160),c=box(s,'Verifier + operator','Track age and gaps; block new work or maintain',876,275,348,160);link(s,a,b);link(s,b,c);t(s,'Transaction restart must not erase source-wide history.\nA later healthy reading does not repair an earlier bad seed.',56,480,1168,96,28);footer(s,'The current engine tests asynchronous retention hooks; checkpoint export remains unimplemented.');note(s,'Paper Source history; zkre/engine_test.cc; docs/integration_specification.md legacy supervision contract.','Zkr already retains nonfatal BIST until polled at least once. Proposed extension retains report history beyond that acknowledgement. No calibrated ageing estimator or deployed scheduler/history service.');}
+// 17
+{let s=base('Integration changes span the software stack','The TSM is one part of the deployment.');table(s,[['Owner','Integration responsibility'],['Firmware and source model','Access controls, boot identity, reset epochs and delivery hook'],['Collector and signer','Protected subject, capture validation, exact claims and key protection'],['Measured consumer / client','Operation association, local binding check and evidence transport'],['Verifier','Profile decoder, trusted references, appraisal and replay/history state'],['Relying Party / monitor','Authenticated result checks, enforcement, scheduling and recovery']],[390,778],230,350);footer(s,'Without CoVE, protected measured firmware takes the collector role.');note(s,'Paper Software integration responsibilities; docs/integration_specification.md §7.0.1.','DICE key derivation need not change merely to add runtime evidence. Domain scheduling, persistent epochs and production identity enrollment are outside the laboratory port.');}
+// 18
+{let s=base('What has been validated on Linux','Functional validation at code revision 2ffd603 on Ubuntu 24.04.');table(s,[['Check','Recorded result'],['Spike seed + independent hash oracle','15 cases passed'],['Native C++ state machine','Passed'],['Legacy Python models','88 tests passed'],['Signed seed payload checks','19 unit tests passed'],['Real Salus / QEMU scenario boots','7 expected outcomes matched']],[620,548],230,350);footer(s,'This establishes functional behavior, not physical entropy quality or silicon cost.');note(s,'docs/linux_demo.md; paper validation; https://github.com/Quside-Technologies/zkre/actions/workflows/zkre-linux.yml','Recorded validation, not a claim that the deck build reruns simulators. QEMU and Spike share the C++ engine; Python transcript recomputation is independent.');}
+// 19
+{let s=base('Linux demo: seed delivery and binding','Prepare Ubuntu 24.04 using docs/linux_demo.md section 1.');command(s,'# Full repository clone; pinned Spike and Python setup first\nexport ZKRE_PREFIX="$PWD/integration/build/tools/install"\nexport PATH="$ZKRE_PREFIX/bin:$PATH"\nmake -C zkre test SPIKE_INC="$ZKRE_PREFIX/include"',240,200);t(s,'Expected: native state-machine test and 15 seed/oracle cases pass.',56,483,1168,67,28,C.teal,true);footer(s,'Freestanding RV64 collector. No proxy kernel or embedded C library required.');note(s,'docs/linux_demo.md section 1; zkre/README.md.','Use full documented prerequisite setup, including RISC-V GCC and pinned Spike submodules. Build on Linux; do not infer Linux reproduction from a macOS run.');}
+// 20
+{let s=base('Linux demo: signed Salus evidence','Complete docs/linux_demo.md section 3 before the live demonstration.');command(s,'cd demos/2-salus-evidence\nmake build\nmake run',235,160);let a=box(s,'Reference boot','Enroll local CDI key',56,432,350,128),b=box(s,'Seven scenarios','Collect and sign',466,432,350,128),c=box(s,'Independent verifier','Check expected verdicts',876,432,348,128);link(s,a,b);link(s,b,c);footer(s,'Results: integration/build/salus-zkre-results.json');note(s,'demos/2-salus-evidence/Makefile; integration/salus_zkre/run.py; docs/linux_demo.md §3.','Prebuild QEMU and Salus before presenting. Synthetic public samples, regression challenges and reference-boot key enrollment. No production DICE-chain verification or private guest key generation.');}
+// 21
+{let s=base('Legacy application demo: secret release','Uses the earlier custom-rnd profile; migration to the seed-based contract remains pending.');command(s,'# Complete legacy pipeline prerequisites first\ncd demos/1-key-secret-release\nmake build\nmake run',235,185);t(s,'Expected: 13 matching verdicts and a successful\nencrypted secret-release round trip.',56,464,1168,92,30,C.teal,true);footer(s,'Legacy flow: the Linux reproduction recipe remains unvalidated.');note(s,'demos/1-key-secret-release/README.md; docs/linux_demo.md §2.','This is the legacy Spike/host-model pipeline, not the Zkr seed port. The legacy newlib/proxy-kernel Linux recipe is separately unvalidated; follow the documented boundary. Do not describe this command as a newly validated Linux application flow.');}
+// 22
+{let s=base('Limits and next engineering boundaries','Keep reported evidence distinct from physical assurance.');lines(s,[['Trust limits','Dishonest reporting and predictable output can still produce accepted evidence.'],['Confidentiality','Never disclose secret samples; even digests can leak low-entropy transcripts.'],['Production integration','DICE-chain trust, private keygen, persistent epochs and domain scheduling remain.'],['Monitoring and hardware','Continuous export, calibrated trends, silicon timing and leakage need separate work.']],56,235,1168,83);footer(s,'The present result is a tested diagnostic foundation for the proposed contract.');note(s,'Paper Information disclosure, validation and remaining decisions.','No ratification, certification, production-grade entropy attestation, cost or performance claim.');}
+// 23
+{let s=base('Materials for review and reproduction','The paper, integration contract and demos describe the same seed-binding foundation.');lines(s,[['Paper and diagrams','pdf/zkre_entropy_evidence.pdf'],['Engineering specification','docs/integration_specification.md — current opening section'],['Linux reproduction and use cases','docs/linux_demo.md and docs/use_cases.md'],['Implementation and traceability','zkre/  ·  integration/salus_zkre/  ·  docs/paper_coverage.md']],56,235,1168,83);footer(s,'Repository: github.com/Quside-Technologies/zkre');note(s,'README.md Latest materials; docs/paper_coverage.md.','Current deck: deck/zkre-concept.pptx. Legacy decks and detailed legacy contracts remain preserved for provenance, not current implementation claims.');}
+await(await PresentationFile.exportPptx(p)).save(path.join(out,'zkre-concept.pptx'));
+if(process.env.ZKRE_RENDER_DIR){await fs.mkdir(process.env.ZKRE_RENDER_DIR,{recursive:true});for(let i=0;i<p.slides.items.length;i++){let blob=await p.export({slide:p.slides.items[i],format:'png',scale:1});await fs.writeFile(path.join(process.env.ZKRE_RENDER_DIR,`slide-${i+1}.png`),new Uint8Array(await blob.arrayBuffer()));}}
+console.log(`Created ${p.slides.items.length} current Zkre slides.`);

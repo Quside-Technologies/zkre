@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compatibility entrypoint for the current ZKee slide builder."""
+"""Compatibility entrypoint for the current Zkre slide builder."""
 import os
 from pathlib import Path
 import subprocess

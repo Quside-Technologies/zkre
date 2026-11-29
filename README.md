@@ -11,6 +11,17 @@ allocation, and the synthetic demos do not establish entropy-source conformance.
 [Linux build instructions](docs/linux_demo.md) ·
 [Integration specification and migration status](docs/integration_specification.md)
 
+## Latest materials
+
+| Need | Current material |
+|---|---|
+| External-facing overview and diagrams | [Companion paper](pdf/zkre_entropy_evidence.pdf) |
+| Engineering interface and Salus implementation | [Integration specification](docs/integration_specification.md), opening **Executable ZKre seed integration** section |
+| Linux setup, demos and recorded results | [Linux guide](docs/linux_demo.md) |
+| Use cases and implementation boundaries | [Use-case guide](docs/use_cases.md) |
+| Coverage of earlier work in the paper | [Paper coverage map](docs/paper_coverage.md) |
+| Presentation slides | [Current PowerPoint](deck/zkre-concept.pptx) · [PDF](deck/zkre-concept.pdf) · [Guide](deck/README.md) |
+
 The new `zkre/` experiment executes real `seed` CSR instructions in Spike and
 checks its SHA-256 transcript with an independent oracle. It covers waits,
 failures, recovery and coherent terminal capture. It is a single-hart M-mode
@@ -22,6 +33,28 @@ a real Salus collector and signer under QEMU; see [Linux reproduction](docs/linu
 make -C zkre test
 ```
 
+## End-to-end evidence flow
+
+```mermaid
+flowchart LR
+    H["Source + Zkre<br/>Zkr seed delivery<br/>Binding and coherent capture"]
+    C["COLLECT AND SIGN<br/>Trusted firmware or CoVE/Salus TSM<br/>Invokes the platform signer"]
+    V["VERIFY AND APPRAISE<br/>Verifier<br/>Identity, freshness, binding and policy"]
+    R["DECIDE AND ACT<br/>Relying Party<br/>Release, admit, deny or alert"]
+    H -->|Captured source report| C
+    C -->|Signed Evidence| V
+    V -->|Authenticated Attestation Result| R
+    V -.->|Fresh challenge and request via workload| C
+```
+
+The platform signer may use a DICE-derived identity. The Verifier applies trusted
+reference data and appraisal policy; the Relying Party applies application policy.
+Zkre itself neither signs evidence nor authorizes an application action. Without
+CoVE, protected firmware performs collection. Arrows abstract the workload's
+request and forwarding steps. The current Salus demo exercises signed public-sample
+diagnostics, not private guest key generation or continuous checkpoint export.
+See the [paper](pdf/zkre_entropy_evidence.pdf) for use cases and the diagram.
+
 The historical signed Spike and real Salus/QEMU pipelines below remain
 separately versioned regressions. **They still use `zkae.rnd`, not `seed`.**
 Their historical instruction names, hash tags and format IDs deliberately remain
@@ -30,6 +63,10 @@ lives in `integration/legacy_salus_zkre/`. Renaming these paths does not migrate
 the producer, collector, signed payload or verifier to the seed-binding contract.
 
 ## Historical ZKee architecture and signed demonstrations
+
+The design discussion below preserves the pre-seed profile. Its four-instruction
+interface and 224-byte bank are historical; use the links above for the current
+seed-based prototype and its Linux instructions.
 
 **Make the entropy behind a cryptographic operation visible to the party that must trust it.**
 
@@ -156,7 +193,9 @@ make build
 make run
 ```
 
-The prepared host is Apple Silicon. Both demonstrations use modeled entropy. Salus demonstrates signed diagnostics with disclosed test samples; private guest key generation and secret-return transport remain future work. The local reference-key checks are not a production manufacturer-rooted DICE-chain validator.
+The historical preparation used Apple Silicon. For current setup, use the
+[Linux guide](docs/linux_demo.md); Demo 2 now launches the seed-based Salus port.
+Both demonstrations use modeled entropy. Salus demonstrates signed diagnostics with disclosed test samples; private guest key generation and secret-return transport remain future work. The local reference-key checks are not a production manufacturer-rooted DICE-chain validator.
 
 ## What authenticated evidence can and cannot establish
 
@@ -170,13 +209,12 @@ The architecture draws on [IETF RATS (RFC 9334)](https://www.rfc-editor.org/rfc/
 
 ## Documents
 
-**For RISC-V review, start with the [current presentation](deck/legacy-concept.pptx),
-[canonical integration specification](docs/integration_specification.md) and
-[demo run guide](integration/README.md).** The files under `pdf/` are historical
-proposal/review material, not the current integration contract. The outreach
-deck is also historical. Earlier 64/192/216-byte profiles remain documented for
-reproducibility; the current integration bank is 224 bytes.
-
+**For RISC-V review, start with the [companion paper](pdf/zkre_entropy_evidence.pdf),
+[current integration contract](docs/integration_specification.md) and
+[Linux demo guide](docs/linux_demo.md).** The `legacy-*.pptx` decks in `deck/` and the earlier
+`main.pdf`, `followup.pdf` and `preread.pdf` preserve historical designs. The
+current seed diagnostic uses a 128-byte capture and a 232-byte signed payload;
+the historical integration bank is 224 bytes.
 
 | | |
 |---|---|
@@ -211,7 +249,7 @@ python -m pytest -q        # 88 baseline, architecture, privilege, layout and co
 | [`mini-zkre/`](mini-zkre/) | Executable reference models: baseline, coherent capture, privilege/domain rules, reviewed layout and trusted collection path, with 88 tests. Start with [`CLAIMS.md`](mini-zkre/CLAIMS.md) |
 | [`spike/`](spike/) | The reviewed four-instruction profile as a Spike custom extension: `zkae.ctrl`, 192-byte coherent capture, interval evidence and off-target appraisal |
 | [`integration/`](integration/) | Spike/model end-to-end lab plus a separate real Salus/QEMU diagnostic integration using the v5/224-byte model derived from the pinned v4 baseline. See the run guide; `make -C integration test` runs lab unit/Spike tests, while the Salus runner boots real guests. |
-| [`deck/`](deck/) | Current sixteen-slide concept, architecture and demo walkthrough plus the historical outreach material; see `deck/README.md` |
+| [`deck/`](deck/) | Current 23-slide paper-aligned deck, PDF and preserved historical presentations; see `deck/README.md` |
 | [`toolchain/`](toolchain/) | Binutils and official-registry encoding checks; see [`opcode_review.md`](toolchain/opcode_review.md) |
 
 The Spike prototype needs `spike`, `riscv-pk`, `dtc` and `libsodium` from
@@ -222,7 +260,7 @@ extension must be linked with `-undefined dynamic_lookup`.
 
 **ZKre — Entropy Evidence for Zkr** is a research proposal and software prototype, not a ratified RISC-V extension or a production entropy-attestation product. It originated in the Càtedra Chip UPC RISC-V programme. Views are the authors’ own; nothing here has been proposed to RISC-V International.
 
-This public repository starts from a single snapshot of the private development repository's `main` (`166b713`, 29 November 2026). Commit identifiers and CI run numbers cited in the documentation refer to that private development repository and are kept as provenance. Tracked source paths now use `zkre` or explicit `legacy-` names. Historical `zkae.*` instruction mnemonics, APIs, cryptographic labels and paths inside the vendored v4 baseline remain unchanged for reproducibility. The earlier Zkae/ZKee protocols are historical revisions of this project. Original reference attachments and historical PDFs retain their provenance.
+This public repository starts from a single snapshot of the private development repository's `main` (`6a18237`, 29 November 2026). Commit identifiers and CI run numbers cited in the documentation refer to that private development repository and are kept as provenance. Tracked source paths now use `zkre` or explicit `legacy-` names. Historical `zkae.*` instruction mnemonics, APIs, cryptographic labels and paths inside the vendored v4 baseline remain unchanged for reproducibility. The earlier Zkae/ZKee protocols are historical revisions of this project. Original reference attachments and historical PDFs retain their provenance.
 
 ## License
 

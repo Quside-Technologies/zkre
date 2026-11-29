@@ -7,6 +7,7 @@ Earlier layouts and implementation scope may differ from today's demos.
 For the RISC-V review, use:
 
 - [ZKre companion paper](zkre_entropy_evidence.pdf)
+- [Current paper-aligned presentation PDF](../deck/zkre-concept.pdf) and [editable PowerPoint](../deck/zkre-concept.pptx)
 - [Historical sixteen-slide presentation](../deck/legacy-concept.pptx)
 - [Canonical integration specification](../docs/integration_specification.md)
 - [Demo setup and run guide](../integration/README.md)

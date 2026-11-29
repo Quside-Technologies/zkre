@@ -27,5 +27,5 @@ subsequently published in Journal of Cryptographic Engineering (2022).
 
 This is an individually authored research paper, not a template that confers
 RISC-V committee authorship or endorsement. The new paper uses an ordinary LaTeX
-article layout; publisher branding is not reproduced. Its final author list and
-affiliations remain to be confirmed.
+article layout; publisher branding is not reproduced. The confirmed author list and Quside Technologies S.L., Barcelona affiliations
+are included in the companion paper.
