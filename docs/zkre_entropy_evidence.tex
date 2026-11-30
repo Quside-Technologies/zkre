@@ -619,6 +619,15 @@ and label it a hardware-bound transaction. A confidential-computing profile
 needs a protected source/collector path and explicit subject association; that
 is a platform requirement, not a consequence of an instruction name.
 
+Access from S- and U-mode is governed by \code{mseccfg.SSEED} and
+\code{mseccfg.USEED}~\cite[\S31.1.4]{zkr}. With the hypervisor extension,
+VS- and VU-mode accesses to \seed{} never reach the source directly: they
+trap to HS-mode, as virtual-instruction exceptions where the access can be
+emulated, so the hypervisor is the component that emulates guest reads.
+A \seed{} value returned by hypervisor emulation is never a hardware-bound
+delivery. It may be reported only under the virtual-source topology, and a
+collector must not include it in a transaction that claims physical binding.
+
 \section{How Zkre fits RATS, DICE and CoVE}
 \label{sec:ecosystem}
 These mechanisms have complementary roles rather than forming a single
