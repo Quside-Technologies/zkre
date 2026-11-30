@@ -758,6 +758,42 @@ APIs introduced by this proposal. Production secret-generating paths require
 protected local binding checks and measured key/DRBG association, rather than
 export of secret samples for remote recomputation.
 
+\section{Related work}
+\label{sec:related}
+Existing mechanisms either deliver entropy or certify a source statically. None
+of those below binds the samples actually delivered to an operation together
+with runtime health evidence, which is the gap \zkre{} addresses.
+
+\begin{description}[style=nextline]
+\item[Arm TRNG Firmware Interface.]
+Defines a firmware call through which software obtains entropy from a platform
+TRNG, plus a UUID identifying the implementation~\cite{armtrng}. It reports no
+health history and no association between returned bits and a consuming
+operation.
+\item[x86 RDSEED and RDRAND.]
+Return a value and signal success or failure through the carry
+flag~\cite{intelsdm}. Failure means temporary unavailability; no report or
+evidence is produced.
+\item[TPM 2.0 \code{GetRandom}.]
+Returns bytes from the TPM's random number generator~\cite{tpm}. TPM
+attestation authenticates PCR state and other TPM-held data, not the health
+history of the bytes returned.
+\item[NIST ESV certificates.]
+The Entropy Source Validation program certifies entropy source designs against
+SP 800-90B~\cite{esv,sp80090b}. A certificate is static evidence about a design
+and its documented operating conditions. It does not report whether a deployed
+source was healthy when a particular key was generated. A Verifier can use an
+ESV certificate as an endorsement when appraising \zkre{} reports.
+\item[Arm CCA realm attestation.]
+Realm attestation tokens authenticate platform and realm measurements to a
+remote Verifier~\cite{armcca}. They do not describe entropy delivered to the
+realm; entropy evidence could be carried alongside them.
+\item[SPDM measurements.]
+SPDM authenticates components and retrieves signed
+measurements~\cite{spdm}. Using it for entropy evidence needs an
+entropy-specific measurement mapping (Table~\ref{tab:deploy}).
+\end{description}
+
 \section{Implementation status and validation}
 \label{sec:status}
 Two application demonstrations complement the seed-binding tests: a legacy
@@ -1047,5 +1083,22 @@ Rivos Inc. \emph{Salus}, revision \code{27b8d1d}. \url{https://github.com/rivosi
 \bibitem{qemu}
 QEMU Project. \emph{QEMU}, version 10.0.0 (revision \code{7c949c5}).
 \url{https://github.com/qemu/qemu}.
+% VERIFY: DEN0098 version and year.
+\bibitem{armtrng}
+Arm Limited. \emph{Arm True Random Number Generator Firmware Interface}.
+DEN0098.
+\bibitem{intelsdm}
+Intel Corporation. \emph{Intel 64 and IA-32 Architectures Software
+Developer's Manual}, instructions RDRAND and RDSEED.
+\bibitem{tpm}
+Trusted Computing Group. \emph{Trusted Platform Module Library, Part 3:
+Commands}, family 2.0, command \code{TPM2\_GetRandom}.
+\bibitem{esv}
+NIST. \emph{Entropy Source Validation (ESV)}, Cryptographic Module Validation
+Program.
+% VERIFY: document number for the CCA attestation token (RMM, DEN0137).
+\bibitem{armcca}
+Arm Limited. \emph{Realm Management Monitor specification} (Arm CCA),
+attestation token.
 \end{thebibliography}
 \end{document}
