@@ -614,7 +614,9 @@ aggregation and rate limits.
 \item \textbf{Separate test mode.} A raw-noise characterization interface remains
 outside the production evidence path. Evidence capture must not enable it or
 reset health tests. Preserve the baseline's exclusion between raw-noise testing
-and ordinary entropy delivery.
+and ordinary entropy delivery: \zkr{} suggests a separate GetNoise test
+interface, with a non-normative \code{mnoise} CSR, for raw-noise
+characterization~\cite[\S31.1.7]{zkr}.
 \end{enumerate}
 
 For the first \zkre{} prototype, evidence control and readout should therefore
