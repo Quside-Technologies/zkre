@@ -759,11 +759,12 @@ illegal read-only access, discarded destinations, waits, BIST recovery, terminal
 DEAD, busy-state rejection and immutable capture. Python's SHA-256 oracle
 independently recomputes the emitted transcript; enabling instruction/commit
 logging must not change it. Host state-machine tests cover asynchronous alarm
-retention and exhaustion checks. The validated Linux baseline is commit \code{2ffd603}: Ubuntu 24.04 CI passed
-15 Spike cases, the native C++ engine test, 88 legacy-model tests, 19
-signed-format unit tests and seven Salus/QEMU scenarios. The
-\href{https://github.com/Quside-Technologies/zkre/actions/workflows/zkre-linux.yml}{CI workflow}
-records both the seed-contract and signed-flow results.
+retention and exhaustion checks. The validated Linux baseline is tag
+\code{paper-v1} of the accompanying repository: Ubuntu 24.04
+\href{https://github.com/Quside-Technologies/zkre/actions/runs/46291925863}{CI run 46291925863}
+passed 15 Spike cases, the native C++ engine test, 88 legacy-model tests, 19
+signed-format unit tests and seven Salus/QEMU scenarios. That run records both
+the seed-contract and signed-flow results.
 
 The initial laboratory profile retains a single-word operation context and
 revision-1 bank for regression. Revision 2 stages up to 256 bytes before allowing
