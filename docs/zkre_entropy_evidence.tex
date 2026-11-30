@@ -723,6 +723,17 @@ scheduler, durable history, missing-report detection and recovery rules. If an
 operation requires both transaction assurance and ongoing monitoring, acceptance
 requires both checks to pass; a fresh transaction cannot fill a monitoring gap.
 
+Discovery and the software ABI are intended to follow existing RISC-V paths.
+None of them is implemented in the prototypes. Software would discover the
+extension from the ISA string, the device-tree \code{riscv,isa-extensions}
+property or the ACPI RHCT table; these paths do not depend on the final
+encoding. Platforms without virtualization would expose collection through an
+SBI extension in the experimental extension-ID range. The Salus path would
+expose it as a CoVE TSM ABI call. The bank magic and revision (word 0,
+Appendix~\ref{app:normative}) identify the evidence profile. The prototypes
+implement only an in-band discovery operation that reports the supported
+revision, bank length and maximum context length.
+
 Optional OS randomness APIs or cryptographic-library providers can expose these
 services to applications. They are integration choices, not existing standard
 APIs introduced by this proposal. Production secret-generating paths require
