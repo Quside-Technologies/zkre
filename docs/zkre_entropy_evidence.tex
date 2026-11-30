@@ -443,6 +443,15 @@ update are one architectural event. Speculative or faulted attempts must not
 create transcript entries or expose an unrecorded sample. This is an
 implementation obligation, not something established by a sequential simulator.
 
+\zkr{} does not address Debug Mode (Sdext). A debugger can halt the hart and
+read \seed{} through an abstract command or the program buffer, which would
+extend or desynchronize an active transcript. We therefore require that a
+\seed{} read performed in Debug Mode during an active transaction invalidates
+that transaction and sets a discontinuity flag in its capture. This
+requirement is not implemented in the prototypes. The QEMU adapter refuses
+\seed{} accesses made through its debugger interface; the Spike experiment
+has no Debug Mode handling.
+
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}p{.24\linewidth}Y@{}}
