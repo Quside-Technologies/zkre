@@ -110,6 +110,10 @@ non-success states do not return usable entropy. Access and destructive-read rul
 those of \zkr{}, including its privilege controls~\cite{zkr}.
 
 \zkr{} already specifies entropy-source quality and health-test obligations.
+The continuous health tests in question are those of NIST SP 800-90B, such as
+the repetition count and adaptive proportion tests~\cite{sp80090b}, and the
+online tests of BSI AIS 31~\cite{ais31}. Their alarms are what \zkre{} retains
+and turns into evidence.
 Its physical-source requirements include the conditions for obtaining full
 entropy through the specified conditioning process; virtual sources have a
 separate security requirement. An authenticated declaration is not proof that
@@ -301,8 +305,8 @@ decision. Local source health tests enforce the source's delivery rules. The tru
 collector checks capture consistency and protected workload association. The
 remote Verifier authenticates the report and applies source-specific appraisal
 policy; the Relying Party acts on its authenticated result~\cite{rats}.
-DICE supplies an identity/signing foundation, and CoVE can protect the collection
-context. Neither automatically interprets entropy evidence: a source-profile
+DICE supplies an identity/signing foundation~\cite{dice}, and CoVE can protect
+the collection context~\cite{cove}. Neither automatically interprets entropy evidence: a source-profile
 appraisal module, reference data and deployment policy are additional software.
 Unknown or unavailable measurements must remain distinguishable from an
 acceptable reported value. Authenticity, binding, reported-quality acceptance
@@ -396,7 +400,7 @@ performance advantage over an equivalent CSR design is claimed.
 Two encodings fit the contract. In the CSR route, one privileged control CSR
 starts, seals, captures, releases and aborts transactions, and the frozen bank
 is read by index through the ratified indirect CSR access extensions
-(Smcsrind/Sscsrind, \code{miselect}/\code{mireg}). This route needs no new
+(Smcsrind/Sscsrind, \code{miselect}/\code{mireg})~\cite{priv}. This route needs no new
 opcodes and matches a collector that runs only in privileged mode
 (\S\ref{sec:ownership}), but it spreads one logical operation over several CSR
 accesses whose ordering the specification must define. In the instruction
@@ -651,7 +655,8 @@ needs a protected source/collector path and explicit subject association; that
 is a platform requirement, not a consequence of an instruction name.
 
 Access from S- and U-mode is governed by \code{mseccfg.SSEED} and
-\code{mseccfg.USEED}~\cite[\S31.1.4]{zkr}. With the hypervisor extension,
+\code{mseccfg.USEED}~\cite[\S31.1.4]{zkr}, defined in the privileged
+architecture~\cite{priv}. With the hypervisor extension,
 VS- and VU-mode accesses to \seed{} never reach the source directly: they
 trap to HS-mode, as virtual-instruction exceptions where the access can be
 emulated, so the hypervisor is the component that emulates guest reads.
@@ -671,13 +676,14 @@ The platform acts as Attester. Evidence is appraised by a Verifier using
 Endorsements, Reference Values and appraisal policy. The Relying Party consumes
 an authenticated Attestation Result and makes the application decision~\cite{rats}.
 \item[TCG DICE: identity and signing foundation.]
-A DICE-based implementation can supply measured identities and derived keys.
+A DICE-based implementation can supply measured identities and derived
+keys~\cite{dice}.
 The integration uses a protected signing service to authenticate runtime
 claims; it need not modify DICE key derivation. DICE alone neither defines this
 collection API nor makes a source's measurements truthful.
 \item[RISC-V CoVE: protected execution and collection context.]
 A CoVE TSM can derive the confidential workload's subject, protect collection
-and invoke its attestation service. Salus supplies that context in the
+and invoke its attestation service~\cite{cove}. Salus supplies that context in the
 prototype. CoVE is not required on a platform that provides an equivalent
 protected firmware path.
 \item[Zkre: entropy-use evidence.]
@@ -685,7 +691,8 @@ The extension couples successful \seed{} deliveries to binding and capture.
 It supplies neither a new root of trust nor a universal eligibility policy.
 \end{description}
 
-EAT/COSE and TCG evidence structures are possible profile-level carriers, not
+EAT~\cite{eat}/COSE~\cite{cose} and TCG evidence structures are possible
+profile-level carriers, not
 hardware requirements. The current Salus port instead uses its explicitly
 versioned private certificate payload. Interoperable mappings, registered claim
 identifiers and endorsement handling require separate profile work.
@@ -754,8 +761,8 @@ export of secret samples for remote recomputation.
 \section{Implementation status and validation}
 \label{sec:status}
 Two application demonstrations complement the seed-binding tests: a legacy
-Spike/host-model key and secret release path, and a current Salus/QEMU
-public-sample diagnostic path with signature and
+Spike~\cite{spike}/host-model key and secret release path, and a current
+Salus~\cite{salus}/QEMU~\cite{qemu} public-sample diagnostic path with signature and
 binding appraisal. The latter uses a private format, fixed regression challenge
 and locally enrolled test identity, not a production DICE chain. Continuous
 monitoring and application key generation are not thereby demonstrated inside
@@ -976,7 +983,7 @@ index 1 the bank length in words (16) and index 2 the maximum context length in
 bytes (256). The prototypes require RV64. An RV32 profile would read each 64-bit
 word in two halves; that representation is not implemented.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \small
 \setlength{\itemsep}{2pt}
 \bibitem{development}
@@ -1005,5 +1012,40 @@ Instructions, Version 2.0}. ISA library snapshot 20260120.
 DMTF. \emph{Security Protocol and Data Model (SPDM) Specification}.
 DSP0274, version 1.4.0, 25 May 2025.
 \href{https://www.dmtf.org/sites/default/files/standards/documents/DSP0274_1.4.0.pdf}{Specification PDF}.
+\bibitem{priv}
+RISC-V International. \emph{The RISC-V Instruction Set Manual, Volume II:
+Privileged Architecture}. ISA library snapshot 20260120.
+\bibitem{sp80090b}
+M. S. Turan, E. Barker, J. Kelsey, K. A. McKay, M. L. Baish and M. Boyle.
+\emph{Recommendation for the Entropy Sources Used for Random Bit Generation}.
+NIST SP 800-90B, January 2018. \url{https://doi.org/10.6028/NIST.SP.800-90B}.
+% VERIFY: AIS 31 version and year (v2.0, 2011, or the newer v3.0).
+\bibitem{ais31}
+Bundesamt f\"ur Sicherheit in der Informationstechnik (BSI).
+\emph{AIS 20/AIS 31: A Proposal for Functionality Classes for Random Number
+Generators}.
+% VERIFY: exact titles and versions of the two TCG DICE specifications.
+\bibitem{dice}
+Trusted Computing Group. \emph{DICE Layering Architecture} and \emph{DICE
+Attestation Architecture}.
+\bibitem{cove}
+RISC-V International. \emph{RISC-V Confidential VM Extension (CoVE): AP-TEE
+specification}. Draft, not ratified; repository riscv-non-isa/riscv-ap-tee at
+revision \code{fdf19ca}. \url{https://github.com/riscv-non-isa/riscv-ap-tee}.
+\bibitem{eat}
+L. Lundblade, G. Mandyam, J. O'Donoghue and C. Wallace. \emph{The Entity
+Attestation Token (EAT)}. RFC 9711, April 2025.
+\url{https://www.rfc-editor.org/rfc/rfc9711}.
+\bibitem{cose}
+J. Schaad. \emph{CBOR Object Signing and Encryption (COSE): Structures and
+Process}. RFC 9052, August 2022. \url{https://www.rfc-editor.org/rfc/rfc9052}.
+\bibitem{spike}
+RISC-V Software. \emph{Spike RISC-V ISA Simulator} (riscv-isa-sim), revision
+\code{c54717c}. \url{https://github.com/riscv-software-src/riscv-isa-sim}.
+\bibitem{salus}
+Rivos Inc. \emph{Salus}, revision \code{27b8d1d}. \url{https://github.com/rivosinc/salus}.
+\bibitem{qemu}
+QEMU Project. \emph{QEMU}, version 10.0.0 (revision \code{7c949c5}).
+\url{https://github.com/qemu/qemu}.
 \end{thebibliography}
 \end{document}
