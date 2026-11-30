@@ -759,8 +759,9 @@ revision-1 bank for regression. Revision 2 stages up to 256 bytes before allowin
 sampling. The Salus collector supplies the complete 64-byte challenge and a
 protected workload subject in a length-delimited 76-byte context. Its initial
 SHA-256 domain tag is \code{ZKRE-CONTEXT-INIT-v2}; subsequent samples retain the
-indexed sample tag. The 128-byte immutable capture has a distinct revision-2
-identifier. A separately versioned 232-byte diagnostic payload contains the
+indexed sample tag \code{ZKRE-SEED-SAMPLE-v1}. Both tags include their
+terminating NUL byte; Appendix~\ref{app:normative} gives the exact inputs. The
+128-byte immutable capture has a distinct revision-2 identifier. A separately versioned 232-byte diagnostic payload contains the
 challenge, subject, bank and eight public test samples, signed by Salus through
 its existing TCB-info certificate path.
 
@@ -854,6 +855,101 @@ signed diagnostic flow with independent appraisal on Linux. Useful provenance
 must not expose secret entropy or create new attack oracles. Continuous
 checkpoint export and production assurance for secret-generating operations
 remain outside these functional results.
+
+\appendix
+\section{Normative summary of the laboratory profile}
+\label{app:normative}
+This appendix summarizes the experimental contract implemented by
+\code{zkre/engine.h} and shared by the Spike and Salus/QEMU prototypes. It is a
+laboratory profile, not a frozen wire format. All multi-byte integers are
+big-endian.
+
+\paragraph{States and operations.}
+The collector state is \code{IDLE}, \code{PREPARING}, \code{ACTIVE} or
+\code{FROZEN}. Seven control operations exist across two revisions.
+Table~\ref{tab:ops} gives their legal states. An operation in any other state
+returns \code{BAD\_STATE}. A non-zero argument to an operation that takes none
+returns \code{BAD\_ARGUMENT}. The return codes are \code{OK}, \code{BAD\_STATE},
+\code{BAD\_ARGUMENT} and \code{EXHAUSTED}. A \seed{} read while
+\code{PREPARING} raises an illegal-instruction exception.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}p{.34\columnwidth}p{.22\columnwidth}Y@{}}
+\toprule
+Operation & From & Effect \\
+\midrule
+\code{BEGIN} & \code{IDLE} & Rev.~1: 64-bit context; computes $A_0$; to \code{ACTIVE} \\
+\code{BEGIN\_CONTEXT} & \code{IDLE} & Rev.~2: declares a 1--256-byte context; to \code{PREPARING} \\
+\code{ABSORB\_CONTEXT} & \code{PREPARING} & Appends up to 8 bytes; unused trailing bytes must be zero \\
+\code{SEAL\_CONTEXT} & \code{PREPARING} & All declared bytes absorbed; computes $A_0$; to \code{ACTIVE} \\
+\code{CAPTURE} & \code{ACTIVE} & At least one delivery; freezes the bank; to \code{FROZEN} \\
+\code{RELEASE} & \code{FROZEN} & Clears the bank; to \code{IDLE} \\
+\code{ABORT} & \code{PREPARING} or \code{ACTIVE} & Clears state; to \code{IDLE} \\
+\bottomrule
+\end{tabularx}
+\caption{Control operations of the laboratory profile. Both begin operations
+return \code{EXHAUSTED} if the transaction serial cannot advance.}
+\label{tab:ops}
+\end{table}
+
+\paragraph{Binding inputs.}
+The domain-separation tags are $T_1=$ \code{ZKRE-SEED-INIT-v1}, $T_2=$
+\code{ZKRE-CONTEXT-INIT-v2} and $T_s=$ \code{ZKRE-SEED-SAMPLE-v1}, each
+\emph{including its terminating NUL byte}; an implementation that omits it
+computes a different digest. Let
+$H=\operatorname{enc}_{64}(1)\parallel\operatorname{enc}_{64}(\mathit{hart})
+\parallel\operatorname{enc}_{64}(1)\parallel\operatorname{enc}_{64}(\mathit{serial})$,
+where the two constant words are the laboratory boot and source identifiers.
+Then
+\begin{align*}
+A_0^{(1)} &= \operatorname{SHA256}(T_1\parallel H\parallel
+  \operatorname{enc}_{64}(\mathit{context})),\\
+A_0^{(2)} &= \operatorname{SHA256}(T_2\parallel H\parallel
+  \operatorname{enc}_{64}(\ell)\parallel C),\\
+A_i &= \operatorname{SHA256}(T_s\parallel A_{i-1}\parallel
+  \operatorname{enc}_{64}(i)\parallel\operatorname{enc}_{16}(s_i)),
+\end{align*}
+where $C$ is the $\ell$-byte revision-2 context. The Salus collector uses the
+76-byte context $\operatorname{enc}_{16}(64)\parallel\mathit{challenge}_{64}
+\parallel\operatorname{enc}_{16}(8)\parallel\operatorname{enc}_{64}(\mathit{subject})$.
+
+\paragraph{Captured bank.}
+Capture freezes sixteen 64-bit words (128 bytes), listed in
+Table~\ref{tab:bank}. Words 2 and 4 hold fixed laboratory constants, not
+persistent boot epochs or source identities.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}p{.16\columnwidth}Y@{}}
+\toprule
+Word & Content \\
+\midrule
+0 & ASCII \code{ZKRE} in the upper 32 bits; revision in the lower 32 bits \\
+1 & Length in words (16) \\
+2 & Boot epoch (laboratory constant 1) \\
+3 & Hart \\
+4 & Source (laboratory constant 1) \\
+5 & Transaction serial \\
+6 & Successful deliveries in the transaction (\code{count}) \\
+7 & Successful deliveries since reset (\code{total}) \\
+8 & Alarms during the transaction \\
+9 & Sticky source alarms \\
+10--13 & Binding digest $A_n$ \\
+14 & Validity: 1 if no alarm occurred during the transaction \\
+15 & Reserved, zero \\
+\bottomrule
+\end{tabularx}
+\caption{Captured evidence bank.}
+\label{tab:bank}
+\end{table}
+
+\paragraph{Readout and discovery.}
+Indexed readout returns word $k$ of the bank while \code{FROZEN} and $k<16$, and
+zero otherwise. Discovery index 0 returns the highest supported revision (2),
+index 1 the bank length in words (16) and index 2 the maximum context length in
+bytes (256). The prototypes require RV64. An RV32 profile would read each 64-bit
+word in two halves; that representation is not implemented.
 
 \begin{thebibliography}{9}
 \small
