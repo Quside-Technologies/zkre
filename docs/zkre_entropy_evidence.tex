@@ -391,10 +391,27 @@ supply that portable contract. The choice of final encoding remains open; no
 performance advantage over an equivalent CSR design is claimed.
 
 \subsection{Ownership and context}
-A trusted manager assigns the current execution context an effective evidence
-domain. The initial implementation should use one hart, one protected collector
-and at most one active transaction. Software cannot write accumulator contents.
-The domain identifier is not selected by an untrusted operand.
+\label{sec:ownership}
+In the initial profile the evidence domain is fixed rather than assigned by
+an architectural mechanism. There is one domain per hart, and it is the
+privilege level of the trusted collector: M-mode in the Spike experiment, and
+HS-mode with \code{mseccfg.SSEED=1} in the Salus/QEMU prototype. Only that
+privilege level may issue control or readout operations. While a transaction
+is preparing or active, \seed{} reads from any less-privileged or virtualized
+context must not consume a sample outside the binding. The proposed profile
+raises an illegal-instruction exception for them, as the Spike experiment
+does. This is a deliberate compatibility exception: \zkr{} software running
+in S- or U-mode with \code{mseccfg.SSEED} or \code{mseccfg.USEED} set can
+observe it during that window. The Salus/QEMU prototype reaches the same
+result through its laboratory reset policy instead: it clears
+\code{mseccfg.USEED}, so no less-privileged context can read \seed{} at all,
+and native \zkr{} rules already deny guest access. Multiple
+evidence domains, for example through RISC-V supervisor-domain isolation
+(Smmtt, currently a draft), are future work.
+
+The initial implementation uses one hart, one protected collector and at most
+one active transaction. Software cannot write accumulator contents. The domain
+identifier is not selected by an untrusted operand.
 
 Before sampling, the collector establishes a fresh challenge and a
 length-delimited operation context. Trusted metadata identifies the boot epoch,
