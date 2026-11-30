@@ -36,8 +36,8 @@
   frame=single,showstringspaces=false}
 \title{Zkre: Runtime Evidence for the RISC-V Entropy Source Interface\\
   \large A proposed extension complementing Zkr}
-\author{\normalsize Suresh Sugumar $\cdot$ José Ramón Martínez Saavedra\\
-  \normalsize Jordi Prieto $\cdot$ Carlos Abellán}
+\author{\normalsize Suresh Sugumar $\cdot$ José Ramón Martínez Saavedra
+  $\cdot$ Jordi Prieto}
 \date{29 November 2026}
 \begin{document}
 \maketitle
@@ -48,8 +48,7 @@
 \makeatother
 \footnotetext{\noindent Suresh Sugumar\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:ssugumar@quside.com}{ssugumar@quside.com}\par\smallskip
 \noindent José Ramón Martínez Saavedra\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:jmartinez@quside.com}{jmartinez@quside.com}\par\smallskip
-\noindent Jordi Prieto\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:jprieto@quside.com}{jprieto@quside.com}\par\smallskip
-\noindent Carlos Abellán\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:cabellan@quside.com}{cabellan@quside.com}}
+\noindent Jordi Prieto\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:jprieto@quside.com}{jprieto@quside.com}}
 \endgroup
 
 \begin{abstract}
@@ -814,11 +813,11 @@ DEAD, busy-state rejection and immutable capture. Python's SHA-256 oracle
 independently recomputes the emitted transcript; enabling instruction/commit
 logging must not change it. Host state-machine tests cover asynchronous alarm
 retention and exhaustion checks. The validated Linux baseline is tag
-\code{paper-v1} of the accompanying repository: Ubuntu 24.04
-\href{https://github.com/Quside-Technologies/zkre/actions/runs/46291925863}{CI run 46291925863}
-passed 15 Spike cases, the native C++ engine test, 88 legacy-model tests, 19
-signed-format unit tests and seven Salus/QEMU scenarios. That run records both
-the seed-contract and signed-flow results.
+\code{paper-v1} of the accompanying repository: Ubuntu 24.04 CI passed 15 Spike
+cases, the native C++ engine test, 88 legacy-model tests, 19 signed-format unit
+tests and seven Salus/QEMU scenarios. The
+\href{https://github.com/Quside-Technologies/zkre/releases/tag/paper-v1}{release notes for that tag}
+link the CI run, which records both the seed-contract and signed-flow results.
 
 The initial laboratory profile retains a single-word operation context and
 revision-1 bank for regression. Revision 2 stages up to 256 bytes before allowing
