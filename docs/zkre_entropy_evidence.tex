@@ -345,7 +345,8 @@ protected collector, and an authenticated signing path. Authentic source
 reporting is an explicit additional assumption. A compromised sensor, malicious
 conditioner or substituted entropy block may report plausible values and pass
 appraisal. Platform identity authenticates the reporting environment; it does
-not independently validate the analog source.
+not independently validate the analog source. Table~\ref{tab:claims} lists the
+intended evidence and the explicit limit for each property.
 
 \begin{table*}[t]
 \centering\small
@@ -361,6 +362,7 @@ Physical quality & Profile-qualified source reports and endorsements & No crypto
 \bottomrule
 \end{tabularx}
 \caption{Claim boundaries for the proposed extension.}
+\label{tab:claims}
 \end{table*}
 
 \section{Relationship between Zkr and Zkre}
@@ -442,6 +444,7 @@ one delivered sample. The sample delivery, successful-sample count and binding
 update are one architectural event. Speculative or faulted attempts must not
 create transcript entries or expose an unrecorded sample. This is an
 implementation obligation, not something established by a sequential simulator.
+Table~\ref{tab:outcomes} gives the transaction behavior for each read outcome.
 
 \zkr{} does not address Debug Mode (Sdext). A debugger can halt the hart and
 read \seed{} through an abstract command or the program buffer, which would
@@ -467,6 +470,7 @@ No active transaction & Normal \zkr{} behavior; source monitoring continues inde
 \bottomrule
 \end{tabularx}
 \caption{No new meanings are assigned to existing Zkr status codes.}
+\label{tab:outcomes}
 \end{table}
 
 A destination of \code{x0} requires instruction-specific treatment under
@@ -686,6 +690,9 @@ versioned private certificate payload. Interoperable mappings, registered claim
 identifiers and endorsement handling require separate profile work.
 
 \subsection{Deployment and external-device evidence}
+Table~\ref{tab:deploy} compares three deployment paths that can share the same
+evidence semantics.
+
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}p{.23\linewidth}YY@{}}
@@ -698,6 +705,7 @@ External module & Device collects reports; SPDM supplies component authenticatio
 \bottomrule
 \end{tabularx}
 \caption{Different deployment paths can share evidence semantics.}
+\label{tab:deploy}
 \end{table}
 
 SPDM is complementary rather than a prerequisite for \zkre{}~\cite{spdm}.
@@ -795,11 +803,13 @@ and source-only continuous checkpoint export are not implemented by this port.
 The 128-byte bank does not replace the older profile's rich 224-byte telemetry.
 Legacy \code{rnd}-based pipelines remain separately identified regression
 fixtures. Linux build logs and signed-flow reports are recorded by CI; the run
-guide identifies the tested revision and result.
+guide identifies the tested revision and result. Table~\ref{tab:results}
+separates what was demonstrated from work outside the prototype.
 
 \begin{table}[ht]
 \small
 \caption{Functional results and work outside the prototype.}
+\label{tab:results}
 \begin{tabularx}{\columnwidth}{@{}Y Y@{}}
 \toprule
 Demonstrated on Linux & Outside the implemented prototype \\
