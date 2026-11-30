@@ -1,0 +1,649 @@
+% =====================================================================
+% ZKee - Attestation Evidence for entropy sources: a RISC-V scalar extension
+% Submission for: Càtedra Chip UPC -- RISC-V: De la teoria a la indústria, 2026
+%
+% Engine:  pdflatex
+% Bib:     biber + biblatex
+% Build:   make    (or: latexmk -pdf main)
+%
+% =====================================================================
+\documentclass[11pt,a4paper,oneside]{article}
+
+% ---------------------------------------------------------------- I18N
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+
+% -------------------------------------------------------- Page & type
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}\setstretch{1.05}
+\usepackage{xspace}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=2pt}
+\setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=2pt}
+
+% --------------------------------------------------------------- Math
+\usepackage{amsmath,amssymb,mathtools}
+
+% ---------------------------------------------------------- Tables
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{makecell}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ---------------------------------------------------------- Listings
+\usepackage{listings}
+\definecolor{lst-bg}{HTML}{F8F8F8}
+\definecolor{lst-rule}{HTML}{D0D0D0}
+\definecolor{lst-key}{HTML}{0033B3}
+\definecolor{lst-com}{HTML}{707070}
+\definecolor{lst-str}{HTML}{067D17}
+\lstdefinestyle{base}{
+  backgroundcolor=\color{lst-bg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{lst-key}\bfseries,
+  commentstyle=\color{lst-com}\itshape,
+  stringstyle=\color{lst-str},
+  numberstyle=\tiny\color{lst-com},
+  numbers=left, numbersep=8pt, tabsize=4,
+  breaklines=true, breakatwhitespace=true, showstringspaces=false,
+  frame=single, rulecolor=\color{lst-rule},
+  framesep=4pt, xleftmargin=14pt, captionpos=b,
+}
+\lstdefinestyle{C}{style=base,language=C,
+  morekeywords={uint8_t,uint16_t,uint32_t,uint64_t,size_t,ssize_t,
+                __user,asm,volatile}}
+\lstdefinestyle{python}{style=base,language=Python}
+
+% ------------------------------------------------ Bit-field diagrams
+\usepackage{bytefield}
+
+% -------------------------------------------------------------- TikZ
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,fit,backgrounds,calc}
+
+% ------------------------------------------------------- Bibliography
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric-comp,sorting=none,
+            maxbibnames=5,giveninits=true]{biblatex}
+\addbibresource{references.bib}
+
+% ----------------------------- Hyperref + cleveref (load LAST among xref)
+\usepackage[colorlinks=true,
+            linkcolor=blue!50!black,
+            citecolor=blue!50!black,
+            urlcolor=teal!60!black,
+            pdftitle={ZKee --- Attestation Evidence for Entropy Sources},
+            pdfauthor={Jose Ramon Martinez Saavedra, Suresh Sugumar}]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% ----------------------------------------------------- Custom macros
+\usepackage{xurl}
+\newcommand{\zkae}{\textnormal{ZKee}\xspace}
+\newcommand{\zkr}{\textsc{Zkr}\xspace}
+\newcommand{\todo}[1]{{\color{red!70!black}\textbf{[VERIFY: #1]}}}
+
+% =====================================================================
+\title{ZKee --- Entropy Evidence:\\[2pt]
+       \large a RISC-V Scalar Extension\footnote{ZKee names the entropy-evidence
+       proposal. The interface produces reports for platform attestation; it
+       holds no signing key and authenticates nothing by itself. Historical
+       instruction and API identifiers remain unchanged for compatibility.}}
+\author{José Ramón Martínez Saavedra\thanks{This work is submitted as coursework for the Càtedra Chip UPC program by the first author; the views expressed are the authors' and do not represent those of any commercial entity}
+        \and Suresh Sugumar}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+The ratified \zkr extension provides access to a hardware entropy source via the unprivileged \texttt{seed} CSR, with health tests based on NIST SP 800-90B and BSI AIS 31. However, these statistical tests alone do not ensure physical security, nor do they allow for verification of the entropy source itself. We introduce \zkae, a complementary scalar extension that adds four R-type instructions exposing, as a standard architectural interface, what an entropy source is and what it reports about itself: its identity and configuration, its health-test state, its on-die min-entropy estimate, and the physical conditions over a sampling interval. A binding accumulator ties that evidence to the samples a consumer actually received, while an explicit control instruction initialises a transaction and captures a coherent evidence generation.
+
+\zkae holds no key and signs nothing. Three instructions deliver or read registers; \texttt{zkae.ctrl} changes only transaction and capture state and never accepts accumulator contents or a software-selected security domain. Binding the evidence to a device identity is the job of the platform attestation layer that already exists --- DICE --- into which \zkae evidence enters as one more package. We are deliberately explicit about the limits. The evidence establishes what the source reports and which bits it refers to; it does not establish min-entropy, and it cannot establish unpredictability, because no interface that reports on an output can show that nobody else already knows it. \Cref{sec:claims} states these as explicit non-goals and an accompanying executable reference model demonstrates four concrete attacks that this interface cannot detect.
+\end{abstract}
+
+\tableofcontents
+\bigskip\hrule\bigskip
+
+% =====================================================================
+\section{Motivation and threat model}\label{sec:motivation}
+
+The ratified Zkr extension (RISC-V Scalar Cryptography Extensions Vol.~I, v1.0.1) defines the unprivileged \texttt{seed} CSR at address \texttt{0x015} as a standardized interface to a hardware Entropy Source (ES), with operational states \texttt{WAIT}, \texttt{ES16}, \texttt{BIST}, and \texttt{DEAD}, and access control through \texttt{mseccfg.\{useed, sseed\}}~\cite{riscv-zkr}. Compliance is anchored on NIST SP\,800-90B~\cite{nist-90b} and BSI AIS-31 PTG.2~\cite{bsi-ais31}, both of which prescribe statistical health tests on the raw noise output (Repetition Count Test, Adaptive Proportion Test, restart tests).
+
+These tests are statistically necessary but not sufficient for physical security. Active frequency injection can bias ring-oscillator-based TRNGs~\cite{markettos-2009}; a supply-chain substitution can replace the audited TRNG IP block; and a dopant-level hardware Trojan can produce statistically valid but adversary-known sequences~\cite{becker-2013}. Some disturbances are visible to honest sensors or health tests, while others preserve the monitored statistics or subvert the reporting path itself. In either case, \zkr gives a downstream consumer no exportable account of what the source observed, and no way to associate such an account with the samples it consumed.
+
+This issue is especially significant in the European fabless context. The European Processor Initiative and broader efforts toward digital sovereignty depend on supply chains in which the implemented entropy source may not be the block that was originally reviewed. The architectural gap is not a mechanism for establishing physical trust in silicon---an entropy subsystem cannot independently vouch for its own honesty---but a standard path by which its runtime reports can be bound to consumed samples, authenticated by the platform, and appraised outside the device.
+
+There is a second motivation, less dramatic and more common. An entropy source is certified once, at manufacture, against a physical model that assumes conditions the deployed part will not hold forever. Ring oscillators drift with temperature, voltage and age; a source that met its min-entropy target at qualification may not meet it in its third year of service. Nothing in \zkr lets a relying party ask what the source reports now. The exotic attacks above and this mundane degradation therefore share a useful, if deliberately limited, response: interrogate the source at runtime instead of relying solely on a certificate issued once.
+
+\subsection{Security objective and scope}
+
+The protected asset is the security operation that depends on entropy---for example, generation of a cryptographic key or a DRBG seed---rather than the random word in isolation. \zkae provides an architectural path for a consumer to obtain entropy together with source-reported evidence, and for a relying party to determine whether that report is acceptable for the operation in question. In particular, the mechanism is intended to establish which platform conveyed the evidence, whether the evidence is fresh, and whether its binding covers the samples the consumer claims to have used. It also conveys what the entropy subsystem reports about its design profile, configuration, health tests and physical conditions.
+
+The scope is an entropy source integrated into a processor, SoC or chiplet, where no external device protocol can directly interrogate the block. A discrete PCIe or CXL entropy device may expose equivalent evidence through SPDM; \zkae fills the corresponding on-chip acquisition gap. It produces evidence for an existing platform-attestation chain and does not introduce a second attestation identity.
+
+\subsection{Actors, trust assumptions and adversary}
+
+The architecture has four principal actors: the entropy subsystem that produces samples and reports measurements; the \zkae mechanism that delivers samples and maintains their binding; the platform attester (for example DICE, CoVE or a TPM) that authenticates and conveys the resulting evidence; and the relying party that verifies it and applies appraisal policy. A local consumer records the samples and contexts used by a transaction and, where transaction binding is required, recomputes the binding independently.
+
+The correctness of the instruction semantics, the delivered-sample path into the binding accumulator, the platform signing path, and the relying party's verification are trust assumptions for the claims assigned to them. By contrast, the noise source, sensors, health-test engine, source-profile identifier and configuration report are evidence producers: their values may be faulty, stale or dishonest. \zkae authenticates neither their physical truth nor their measurement time; it exposes what they report and binds that report to an identified sample sequence subject to the semantics defined below.
+
+The adversary may manipulate voltage, clock, temperature or other physical conditions; substitute entropy-source or conditioning logic; cause statistically plausible but predictable output; compromise sensors or serve stale measurements; replay an earlier evidence object; clone a device without its enrolled platform identity; and schedule interfering software contexts on a shared hart. Privileged software may also be malicious, except where it is explicitly part of the platform attester's trusted computing base. Denial of service, including deliberate accumulator interference, is not prevented by this interface.
+
+The proposed extension therefore does not claim to prove min-entropy, unpredictability, source authenticity, sensor integrity, or physical security. Its objective is narrower: expose a source's runtime account through a standard architectural interface, provide a consumer-checkable binding to delivered samples, and allow an existing attestation layer and relying-party policy to turn that account into an explicit trust decision. \Cref{sec:claims} assigns each resulting claim to the layer that establishes it and records the residual assumptions.
+
+% =====================================================================
+\section{The \zkae extension}\label{sec:extension}
+
+\zkae adds four R-type instructions in the \texttt{Zk*} namespace, complementary to (not replacing) \zkr. None accesses memory, holds a key or signs. The fourth instruction is required because a coherent capture must be initiated without consuming entropy and a full verifier challenge cannot be injected through one XLEN-wide \texttt{rs2} operand. The security architecture distinguishes non-writable transaction binding state from source-scoped continuous monitoring and coherent-capture state.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lL{2.4cm}X@{}}
+\toprule
+Mnemonic & Operands & Semantics \\
+\midrule
+\texttt{zkae.rnd} & \texttt{rd, rs1, rs2} &
+  Entropy sample. $\texttt{rd} \leftarrow
+  \{\text{status}[1{:}0], 0\dots0, \text{sample}[15{:}0]\}$, with
+  $\text{status} \in \{\text{ES16, WAIT, BIST, DEAD}\}$ mirroring
+  \zkr semantics, so a \zkr driver is promoted with a one-line change.
+  \texttt{rs1} carries flags: bit\,0 selects the blocking form and the
+  remaining bits are reserved. \texttt{rs2} is an optional
+  caller context folded into that accumulator (\cref{sec:binding});
+  \texttt{x0} still accumulates, deterministically. \\
+\texttt{zkae.est} & \texttt{rd, rs1} &
+  Entropy quality evidence, read by index. \texttt{rs1} selects a field
+  of the evidence structure (\cref{tab:est}) and \texttt{rd} returns
+  one XLEN word: min-entropy estimate and estimator confidence,
+  health-test state, physical conditions, the binding accumulator, and
+  a freshness counter. An unsupported index reads as zero. \\
+\texttt{zkae.info} & \texttt{rd, rs1} &
+  Implementation evidence, read by index (\cref{tab:info}): source type,
+  entropy-source profile identifier, live configuration digest,
+  implementation version, and the version of the evidence format itself
+  so that software can discover the layout of a later implementation. \\
+\texttt{zkae.ctrl} & \texttt{rd, rs1, rs2} &
+  Transaction and capture control. \texttt{rs1} selects \texttt{TXN\_BEGIN},
+  \texttt{CTX\_ABSORB}, \texttt{TXN\_SEAL}, \texttt{CAPTURE\_TXN},
+  \texttt{CAPTURE\_SOURCE} or \texttt{CAPTURE\_RELEASE}; \texttt{rs2}
+  carries the length or next context word. \texttt{rd} returns status and the
+  capture generation. It operates only on the hardware-selected domain and
+  has no operation that writes or restores an accumulator. \\
+\bottomrule
+\end{tabularx}
+\caption{\zkae instruction summary.}\label{tab:instructions}
+\end{table}
+
+\texttt{zkae.rnd} covers the hot path of normal entropy consumption. \texttt{zkae.ctrl} brackets that path: it absorbs the length-delimited full nonce and operation identifier, seals transaction initialisation, and later freezes either a transaction or source-checkpoint bank. \texttt{zkae.est} and \texttt{zkae.info} then read only that immutable generation. The executable architecture profile advertises 24 words (192 bytes on RV64); the original 64-byte profile remains as a compatibility baseline. \textbf{Nothing on the entropy path performs signing}: the extension exports evidence, and the platform layer of \cref{sec:platform} signs it.
+
+This is a deliberate reversal of an earlier draft of this proposal, which placed an Ed25519 engine and a per-sample signed witness inside the entropy subsystem. \Cref{sec:nosigning} sets out why the signing engine was removed and what removing it costs.
+
+% ---------------------------------------------------------------------
+\subsection{Binding the evidence to the bits consumed}\label{sec:binding}
+
+Evidence about an entropy source is close to worthless if it floats free of the entropy that source produced. A consumer that draws samples and then reads \texttt{zkae.est} learns that \emph{a} source was healthy at \emph{some} moment, not that the bits it is about to turn into a key came from that source in that state. An adversary able to substitute the delivered samples would be entirely unaffected by such evidence.
+
+The context operands of \texttt{zkae.ctrl} and \texttt{zkae.rnd} close this. We define a per-domain \emph{binding accumulator} $A$, a 128-bit register that is not directly writable by software. The begin, absorb and seal control operations consume a length-delimited full verifier nonce and operation identifier before any sample is returned:
+\begin{align*}
+A &\leftarrow H_{\rm txn}(d, g_d, \mathrm{enc}(n,o))
+  && \text{when transaction context is sealed}\\
+A &\leftarrow H_{\rm sample}(A, \texttt{rs2}, \text{sample}[15{:}0])
+  && \text{on each successful entropy return.}
+\end{align*}
+Here $d$ and $g_d$ are the hardware-selected domain and its generation, and $\mathrm{enc}(n,o)$ length-delimits the full nonce $n$ and operation identifier $o$. Both functions are SHA-256 truncated to 128 bits, with the ASCII domain-separation strings \texttt{ZKAE-TXN-v1} and \texttt{ZKAE-SAMPLE-v1}, respectively. Byte order and truncation are implemented in the executable architecture profile so independent consumers agree; replacing SHA-256 with an implementation's private conditioner is not conformant. \texttt{zkae.est} reads $A$ back from the captured bank at two indices. Three properties follow, and they are the substance of what \zkae contributes:
+
+\begin{itemize}
+\item \textbf{The consumer can check the binding itself.} $A$ folds the \emph{delivered} 16-bit sample, not the wider internal block, so software that received the samples can recompute $A$ independently and compare it with what the device reports. A mismatch means the evidence is not about those bits. This is the difference between ``an entropy source was healthy'' and ``my entropy came from a healthy source''.
+\item \textbf{It gives challenge--response attestation without an ISA signing key.} A relying party supplies a nonce and the consumer absorbs all of it before sealing the transaction. The accumulator therefore depends on a challenge chosen after the fact; the platform attester, not the entropy subsystem, signs the captured generation.
+\item \textbf{It is transaction state, not continuous history.} $A$ answers ``everything delivered since the last transaction restart''. Continuous monitoring must survive those restarts and retain sticky or monotonic measurement history, so it uses separate source-scoped state rather than overloading $A$.
+\end{itemize}
+
+Reading a captured copy of $A$ does not disturb live transaction state. Only transaction begin or trusted domain destruction clears it; domain destruction also increments the generation, preventing restored or reassigned state from being relabelled.
+
+% ---------------------------------------------------------------------
+\subsection{Scope of the accumulator}\label{sec:accscope}
+
+Whether $A$ should be per-hart, per-process, per-VM or per security domain looks like an open question and is largely settled by a single observation: \textbf{$A$ being unwritable and $A$ being per-hart are one property, not two.} A register software can write is a register software can forge. The reference model implements the forgery to make the cost concrete: draw samples while the source is failing every health test, wait for it to recover, then restore a ``saved'' accumulator computed over those samples. The metrics are a genuine reading, the binding matches the bits the consumer holds, and the evidence verifies. Any design that lets an operating system save and restore $A$ across a context switch admits exactly this.
+
+$A$ therefore cannot be context-switched, which makes it a \textbf{transaction register rather than a session register}: restart, consume, read back. Two consequences follow, and neither is a limitation to apologise for.
+
+\begin{itemize}
+\item \textbf{Interference is fail-closed, not exploitable.} If a second context draws from the same hart in between, its samples are folded in too, and the first consumer's independent recomputation stops matching. The consumer declines to use bits it cannot account for. Crucially it is checking a digest it computed itself, so no adversary can talk it out of the mismatch --- the failure mode is a retry, not a false accept.
+\item \textbf{The escalation is silicon, not architectural surface.} Where fail-closed is insufficient --- a hypervisor that must not permit one guest to invalidate another's attestation --- the answer is several accumulators, one per security domain, selected by hardware and still never software-writable. This also keeps migration honest: an accumulator cannot travel with a migrating guest, because the entropy it refers to did not.
+\end{itemize}
+
+We note that the superficially attractive alternative, clearing $A$ on every privilege transition, is worse than either. It makes the binding per-context by construction and simultaneously useless, because any consumer that can be preempted --- which is all of them --- would lose its accumulator to an unrelated interrupt.
+
+% ---------------------------------------------------------------------
+\subsection{What the architecture fixes, and what a profile defines}\label{sec:profilesplit}
+
+An interface specified as today's list of metrics will be wrong within a generation of silicon. The way out is to fix the read-out \emph{mechanism} in the architecture and leave the \emph{schema} to a profile document, and the division costs nothing in encoding space because it is a statement about which fields a later profile may move.
+
+\begin{itemize}
+\item \textbf{Architectural.} The indexed read-out itself; the index counts that \texttt{INFO\_VERSION} advertises, so software can discover a later layout; the two binding indices and \texttt{EST\_FRESHNESS}, which carry security semantics; and all of \texttt{zkae.info}. One further reservation inside an otherwise profile-defined word: health flags at bits $[31{:}16]$ of \texttt{EST} index~0, so that a consumer which does not recognise the profile can still fail closed rather than guess.
+\item \textbf{Profile-defined.} Every number --- min-entropy, estimator confidence, temperature, supply voltage, frequency deviation --- together with its scale and its presence, determined by the profile named in \texttt{INFO\_PROFILE}. A later profile may reallocate these without an architectural change.
+\end{itemize}
+
+The consequence worth stating plainly is that \textbf{no hardware serialises a claim set}. The captured bank crosses the trust boundary as the number of XLEN words advertised by \texttt{INFO\_VERSION}; encoding it as CBOR, wrapping it in COSE and aligning it with the RATS claim model~\cite{rfc9334} all happen in the platform attester, one layer up (\cref{sec:platform}). Were the interchange encoding to be specified architecturally, the instructions would need to write variable-length output to memory, and the alignment, fault and ordering semantics that \cref{sec:nosigning} was pleased to delete would return with it.
+
+% =====================================================================
+\section{Security claims and non-goals}\label{sec:claims}
+
+The central question for any evidence interface is what, precisely, it establishes --- and, because \zkae deliberately does not stand alone, which layer establishes each thing.
+
+\begin{table}[!htbp]
+\centering\small
+% Two X columns with explicit weights summing to 2. The claim column used to be
+% `l', which does not wrap, and it was silently strangling the last column.
+\begin{tabularx}{\linewidth}{@{}c
+  >{\raggedright\arraybackslash\hsize=1.10\hsize}X
+  L{2.0cm}
+  >{\raggedright\arraybackslash\hsize=0.90\hsize}X@{}}
+\toprule
+& Claim & Established by & Residual assumption \\
+\midrule
+C1 & \textbf{Origin.} The evidence came from device $D$.
+   & DICE & Platform identity key is device-unique and non-extractable.
+     \textbf{Not a \zkae property.} \\
+C2 & \textbf{Evidence freshness.} The signed evidence object answers \emph{this}
+     challenge and has not previously been accepted for device $D$.
+   & platform Attester + \zkae + RP state & The platform signs the nonce with
+     a protected attestation key; \texttt{zkae.ctrl}
+     absorbs the full challenge; \zkae supplies boot, domain, capture and
+     checkpoint generations; and the relying party retains high-water marks.
+     This freshens the \emph{binding}, not a dishonest measurement
+     (\cref{sec:limits}). \\
+C3 & \textbf{Transaction binding.} The accumulator covers the full transaction
+     context and ordered contexts and samples the consumer received.
+   & \zkae + consumer & The consumer recomputes the accumulator of
+     \cref{sec:binding}, and the verifier requires and compares it. Sticky
+     extrema cover the sampling interval, but remain source reports. \\
+C4 & \textbf{Configuration report.} The source reports design $P$ and
+     configuration $Q$.
+   & \zkae, \emph{as a report} & These are values the source asserts about
+     itself; nothing outside the entropy subsystem measures them. \\
+C5 & \textbf{Reported health.} Health tests and sensors read $X$.
+   & \zkae, \emph{as a report} & Sensor and health-engine integrity. The
+     evidence establishes that the source \emph{said} this. \\
+C6 & \textbf{Min-entropy.} The delivered bits carry at least $h$ bits per bit.
+   & \textbf{Not established} & The reported estimate characterises the
+     source. C3 associates the report with specific bits; it does not make the
+     estimate true. \\
+C7 & \textbf{Unpredictability.} The adversary cannot predict the bits.
+   & \textbf{Not established} & An output-reporting interface cannot establish
+     that no adversary already knows the output. \\
+\bottomrule
+\end{tabularx}
+\caption{\zkae claim set. C1--C3 are conditional guarantees when their stated
+verification and state requirements hold; C4 and C5 are authenticated reports;
+C6 and C7 are explicit non-goals of this architecture.}\label{tab:claims}
+\end{table}
+
+C3 is the claim that makes the others worth having for transaction evidence. Without it, a healthy report and a stream of bits are two unrelated facts about the same chip. A verifier therefore rejects transaction evidence when the consumer's independently computed binding is absent.
+
+\subsection{Trust boundary}
+
+The entropy source, its sensors and the health-test engine form an evidence-producing boundary, but they are not collectively assumed truthful. The \zkae mechanism is trusted to implement delivery, accumulation and read-out as specified; the source profile and measurements remain assertions from components inside that boundary. \zkae gives the outside world a \emph{version} of what is inside (C4), a set of \emph{readings} from it (C5), and, for transaction evidence, a consumer-checked \emph{handle on which samples those readings accompany} (C3). The evidence acquires an authenticated device identity only one layer up, from the platform identity that establishes C1.
+
+The acceptance decision moves correspondingly: from the device, which under \zkr silently decides for the consumer whether a sample is fit to return, to the relying party, which now has the metrics to decide for itself. The question ``who attests the attester'' is therefore not answered at the ISA level, and \cref{sec:platform} argues that it should not be.
+
+\subsection{Four attacks this interface cannot detect}\label{sec:limits}
+
+Two executable Python profiles accompany this proposal. The 64-byte baseline retains the original eleven attack scenarios and modelled DICE verifier. The reviewed profile adds \texttt{zkae.ctrl}, coherent capture, full-nonce transaction initialisation, interval summaries, continuous state and domain generations. Its regression tests exercise torn-read resistance, degradation followed by recovery, terminal capture, replay, reboot rollback, suppressed checkpoints, lifecycle mislabelling, multi-domain interleaving, migration, snapshot restore, domain reassignment, complete signature coverage and counter exhaustion. The Spike custom extension implements the same four-instruction profile: compiled RISC-V code absorbs the transaction context, draws samples, creates immutable 192-byte transaction or source captures and reads them through \texttt{zkae.est}/\texttt{zkae.info}; DICE signing and appraisal remain off-target.\footnote{The instructions reach the binary through \texttt{.insn}, so no assembler patch is required to execute them. Spike is functional-only --- it establishes semantics, not cost.} The four adversarial scenarios that pass bound the mechanism precisely:
+
+\begin{itemize}
+\item \textbf{Post-conditioner substitution.} A Trojan placed \emph{after} entropy extraction replaces the conditioned output with an adversary-derived keystream. The noise source is physically untouched, so every sensor reads nominal and every SP\,800-90B health test passes. The evidence verifies, the binding is correct --- it really does describe these bits --- and the adversary reproduces every delivered sample offline. This is C6 and C7 failing together.
+\item \textbf{Subverted reporting path.} The same physical attack as active frequency injection~\cite{markettos-2009}, but with a health-test block that reports the nominal state regardless of conditions. In the simulator the two runs deliver byte-identical entropy and produce identical binding accumulators, differing only in the reported measurements: four bytes of the quality word and the oscillator deviation, 24\,000\,ppm against 12, carried through into the interval summaries. One is rejected on policy and the other accepted. That difference is exactly the C5 assumption.
+\item \textbf{Substituted entropy-source IP.} A different TRNG block inside a genuine, correctly-identified chip. The platform identity is authentic, so DICE is satisfied; the profile identifier and configuration digest are values the substituted block reports about itself. The evidence is byte-identical to a genuine part's while the delivered bits differ. C4 is a report, and this is what that means.
+\item \textbf{Stale measurement behind a fresh challenge.} The reporting path serves a genuine reading taken at an earlier moment, while physical conditions deteriorate. Nothing is fabricated, and the challenge--response mechanism works exactly as specified: the nonce reaches the entropy path and the accumulator covers bits drawn strictly after it was issued. The binding is fresh; the metrics are not. \textbf{A nonce freshens the binding, not the measurement}, and no read of a register distinguishes a current reading from a stale one. Only the source's own re-measurement does, which returns the question to C5.
+\end{itemize}
+
+The fourth is a limit of the challenge--response mechanism itself rather than of any particular implementation, and we record it explicitly because it is easy to overlook: a design can satisfy every freshness requirement placed on the evidence and still convey an out-of-date account of the source.
+
+We regard stating these limits as strengthening the proposal rather than weakening it. \zkae converts ``trust the vendor's statistics'' into ``read the source's own account of itself, know which bits it refers to, and apply your own policy''. That is a change in what is \emph{knowable} at runtime, not a change in what is \emph{provable} --- and it is a smaller and far more defensible claim than ``attested entropy''.
+
+% ---------------------------------------------------------------------
+\subsection{Why there is no signing engine}\label{sec:nosigning}
+
+An earlier draft of this proposal placed an Ed25519 engine inside the entropy subsystem and had a third instruction write a signed 128-byte witness to memory. Removing it improved the proposal on three independent axes, and the reasoning generalises to any similar design.
+
+\begin{itemize}
+\item \textbf{The architecture gets simpler.} With no witness to write, no instruction accesses memory. The alignment, page-fault and memory-ordering semantics that an \texttt{OP}-class instruction has no business defining simply do not arise --- and that was the single criterion on which the extension failed the Fast-Track test (\cref{sec:standardisation}).
+\item \textbf{The trust model gets honest.} A signature produced inside the root-of-trust boundary establishes only that something inside that boundary said something. Placing it at the platform layer, where an independent identity already exists, stops the mechanism from appearing to prove more than it does.
+\item \textbf{The key lifecycle leaves the proposal.} Generation, provisioning, rotation and revocation are delegated to a body that has already solved them, rather than duplicated in the ISA.
+\end{itemize}
+
+The cost is that device identity ceases to be a \zkae claim. A cloned device is now detected by DICE rather than by the extension, and a substituted IP block inside a genuine device is not detected at all. Both were already limits of any measurement-based scheme; the present decomposition merely places them where they belong.
+
+% =====================================================================
+\section{Relationship to platform attestation}\label{sec:platform}
+
+\zkae should be a \emph{claim-producing component}, not an attestation architecture. In RATS terminology~\cite{rfc9334}, the platform performs the Attester role: its trusted collector is part of the Attesting Environment, the entropy source is a Target Environment, and the signed captured fields form Evidence for appraisal by a Verifier. A Relying Party consumes the resulting Attestation Result (or performs both roles in a collapsed deployment). A DICE-derived platform key~\cite{tcg-dice}, a CoVE TSM~\cite{riscv-cove}, or a TPM-backed service may protect that collection and signing path; ZKee itself is none of those things.
+
+The layering is the point. DICE supplies a layered identity and key-derivation architecture, but does not define this runtime collection operation; \zkae supplies source claims to a platform Attesting Environment that may use a DICE-derived key. The evidence profile and trusted collector are therefore new platform integration, while the DICE identity hierarchy remains unchanged. This also explains why the mechanism has to be in the ISA at all. Where the entropy source is an external device, SPDM and the PCIe-level protocols already reach it; the gap is specific to sources integrated inside the CPU or chiplet, which no external protocol can interrogate.
+
+Two consequences follow, and both simplify the design:
+
+\begin{enumerate}
+\item \textbf{There is no \zkae key.} The extension holds none and signs nothing, so the generation, provisioning, rotation and revocation problem never enters the ISA proposal. What signs the evidence is whatever identity the platform already manages --- a DICE layer key, or a CoVE attestation key --- and that identity establishes claim C1 (\cref{tab:claims}), which \zkae therefore does not have to.
+\item \textbf{Evidence format.} The 64-byte baseline and 192-byte coherent-capture objects are hardware conveniences, not interchange formats. The natural software-visible encoding is a COSE claim set~\cite{rfc9052} carrying the advertised words, so that a \zkae statement embeds in an existing attestation report rather than travelling beside it. The accompanying model implements the baseline as a \texttt{COSE\_Sign1} carrying an EAT claim set~\cite{rfc9711}, signed by the modelled platform identity; the same profile-independent platform path signs the architecture object. The raw register words travel inside it, so the Attesting Environment conveys what hardware produced rather than silently upgrading source reports into verified facts.
+\item \textbf{Evidence lifecycle.} A snapshot is read for one of three purposes, and the platform layer is where they are distinguished, because the difference is the caller's intent and not a property the source can observe:
+  \emph{boot} evidence, read at bring-up with the accumulator empty, is about a source rather than about any bits, and is what DICE folds into its layer certificate;
+  \emph{transaction-bound} evidence brackets a restart, a consumption and a read-back, and is scoped to one key generation or session;
+  \emph{continuous} evidence is a sequence of source-scoped runtime checkpoints carrying sticky, monotonic and interval measurement state that transaction restarts do not erase.
+  Naming the three converts a comment into a policy line: a relying party issuing a certificate should decline a boot-time reading, and a fleet monitor should do the opposite. In the coherent-capture profile hardware records transaction or source lifecycle in the immutable bank; software maps source captures to boot or continuous use in the signed claim set.
+\end{enumerate}
+
+The lifecycle taxonomy determines state scope: transaction binding is per security domain; boot evidence is per platform and source; continuous evidence is per source. The complete lifecycle, coherent-capture and virtualization rules are specified in the accompanying security-architecture document and must be reflected in the next evidence-layout revision.
+
+The signature also requires a trusted collection path. A deployed platform service must not expose an oracle that signs caller-supplied evidence bytes, lifecycle, domain or subject. Measured firmware or a CoVE TSM inside the Attesting Environment selects the hardware-assigned domain, derives the attested TVM/workload subject, requests capture, reads and validates the immutable bank, and signs the exact canonical words with the challenge and length-delimited subject before releasing the bank. Untrusted software supplies only the nonce and capture request. The abstract contract is fixed here without inventing an SBI function number for the still-evolving CoVE specification.
+
+This addresses directly the principal political risk identified in \cref{sec:standardisation}. A proposal that \emph{feeds} the CoVE trust chain competes with nobody; a proposal that establishes a parallel root of trust would spend its review cycle defending that choice.
+
+% =====================================================================
+\section{Integration and software stack}\label{sec:integration}
+\zkae must be invisible to legacy entropy consumers and opt-in for
+the new functionality. Concretely:
+\begin{itemize}
+\item \textbf{Linux kernel}: extend \texttt{getrandom(2)} with a flag \texttt{GRND\_EVIDENCE}; on success, both the random buffer and a sibling evidence buffer are populated (\cref{lst:getrandom}). A device node \texttt{/dev/urandom\_evidence} exposes the same to userspace daemons. The \texttt{random.c} driver gains a thin path that captures and reads every advertised index when the flag is set, leaving the existing \texttt{arch\_get\_random\_*} fast path untouched. The kernel returns evidence and does not interpret it.
+\item \textbf{OpenSSL/libcrypto}: an \texttt{EVP\_RAND} provider that exposes the source's evidence alongside its output, and a policy hook that refuses to seed a DRBG from a source whose reported quality falls below a configured threshold. This sits cleanly within FIPS 140-3 module boundaries: the evidence is metadata about the source, and acting on it can only reduce the set of accepted seeds.
+\item \textbf{Platform attestation}: the evidence snapshot enters the DICE measurement chain, so a TPM or CoVE quote conveying platform state also conveys the entropy source's account of itself. This is the integration that matters; the two above are conveniences for software that never leaves the device.
+\end{itemize}
+
+% =====================================================================
+\section{Remaining specification and implementation work}\label{sec:open}
+
+The security-architecture review closes the questions of lifecycle and state
+scope that earlier drafts left open.  Transaction binding is per hardware-
+selected security domain; continuous monitoring is per source and survives
+transaction restarts; each reported object is a coherent captured generation;
+and accumulator contents are neither software-writable nor migratable. A
+snapshot or destination-side migration starts a new domain generation, and an
+in-flight source transaction is closed or aborted rather than copied. Capture
+latches reject replacement until release; transactions hold an exclusive hart
+lease; reset and suspend abort active transactions. These
+are architectural requirements, not profile choices.
+
+Transaction capture is terminal. Boot epochs are non-zero, rollback-protected
+and monotonic for one platform identity; source checkpoints restart at one in a
+new epoch and are checked against a deployment-defined maximum gap. Security
+counters never wrap: exhaustion fails closed and requires trusted
+reprovisioning or retirement.
+
+The remaining work is to assign interoperable encodings to those requirements
+and to validate their implementation cost:
+
+\begin{enumerate}
+\item \textbf{Claim registration.} The encoding itself is settled in outline --- a COSE claim set carrying EAT claims, defined in a profile document rather than architecturally (\cref{sec:profilesplit}) --- but the claims have no registered identifiers. The reference model places them under a provisional string key precisely so that the absence is visible. Obtaining registered claim keys is a joint task with TCG and the RATS working group, not a RISC-V-internal one, and it is the principal reason the evidence profile must be a separate deliverable from the extension (\cref{sec:standardisation}).
+\item \textbf{Architecture-profile allocation.} The executable Python and Spike profiles assign \texttt{zkae.ctrl} to prototype \texttt{funct3}=\texttt{011} under \texttt{custom-0}, use named SHA-256 domain separation, and emit a 24-word immutable bank containing capture, measurement, checkpoint, freshness, domain and interval state. The prototype allocation is confirmed against the ISA opcode map. An official-registry review~\cite{riscv-opcodes-2026} identifies \texttt{OP}/\texttt{funct7=0x16}/\texttt{funct3=0--3} as a currently unclaimed standard candidate, not a reservation; normative allocation still requires RISC-V International review.
+\item \textbf{Platform ABI mapping.} A CoVE or SBI profile must map domain allocation, entry, destruction and reassignment onto its evolving ABI without adding a guest-writable selector. The authority rules those operations must satisfy are fixed in \texttt{privilege\_domain.md}; this is integration work for a platform profile, not an open question in the four-instruction extension itself.
+\item \textbf{Implementation cost.} Unmeasured. The required state now includes coherent capture, a transaction accumulator per isolated domain and source-wide continuous monitoring state. The Spike implementation is functional-only; a CVA6 or Ibex prototype is required before any area, timing or power number is quoted.
+\end{enumerate}
+
+% =====================================================================
+\section{Standardisation path}\label{sec:standardisation}
+
+The route to ratification is determined by scope, and the scope of this proposal is not what it was. The Fast-Track policy restricts itself to extensions that are simple, uncontentious, broadly valuable, and a clean fit to existing architecture~\cite{riscv-fasttrack}. Two readings of \zkae give opposite answers against those criteria.
+
+\begin{description}
+\item[Scope A --- \zkae as an attestation architecture.] Its own attestation root of trust, its own key lifecycle, \texttt{mseccfg} extension for access control. This is \textbf{not fast-trackable}: it touches privilege architecture and duplicates machinery that SIG-TEE already owns, and neither is uncontentious. Full SIG-track ratification, on the order of 24--30 months.
+\item[Scope B --- \zkae as a claim-producing component.] The reading argued in \cref{sec:platform} and implemented here: a standardised read-out of entropy-source claims, consumed by an Attesting Environment whose identity the platform already manages. No key, no signature and no memory access exist in the extension. Against the four criteria this is a materially different object.
+\end{description}
+
+Scope B is worth testing explicitly:
+
+\begin{itemize}
+\item \emph{Simple.} Four instructions in one \texttt{funct7} row: entropy delivery, two indexed read-outs and narrowly scoped transaction/capture control, with no software write path to binding state. The four-instruction ISA adds no guest-writable privileged state; guest isolation and source-capture authorization are platform-profile responsibilities (\cref{sec:open}), not additional instructions.
+\item \emph{Uncontentious.} Feeding DICE~\cite{tcg-dice} and CoVE~\cite{riscv-cove} rather than competing with them removes the one genuine territorial dispute.
+\item \emph{Broadly valuable.} The mechanism applies to any hardware entropy source. Deployed TRNGs are the first beneficiaries, not an afterthought --- a source certified at manufacture and never re-examined is the common case, not the exotic one.
+\item \emph{Clean architectural fit.} Four R-type instructions that touch no memory and define no new memory fault. \texttt{zkae.ctrl} changes only non-writable transaction and capture state. An earlier draft failed precisely here, because it had an \texttt{OP}-major instruction write a witness to memory; removing the signing engine (\cref{sec:nosigning}) removed the objection along with it.
+\end{itemize}
+
+Scope B therefore meets all four criteria as the extension now stands. That is an argument for testing Fast-Track eligibility early, not a prediction that it will be granted.
+
+\subsection{Two deliverables, not one}\label{sec:twodocs}
+
+There is a failure mode available here that is more likely than rejection, and it follows from doing the architecture correctly. Once the evidence schema is acknowledged to belong in a profile document aligned with COSE, the RATS claim model, DICE, SPDM and CoVE (\cref{sec:profilesplit}), it is tempting to treat ``the evidence architecture'' as the unit of work. It must not be, because that unit has dependencies on four external bodies and no completion criterion, and an extension bundled with it inherits both.
+
+The division that follows from \cref{sec:profilesplit} is therefore also the division of the deliverables:
+
+\begin{description}
+\item[(A) The extension.] Four instructions, the indexed captured read-out, the architecturally-fixed indices, transaction and continuous state and their scope rules. Self-contained, testable against the four Fast-Track criteria today, and dependent on no external organisation. This is what \cref{sec:standardisation} is a path for.
+\item[(B) The evidence profile.] Claim names and registered claim keys, CBOR encoding, COSE envelope, EAT alignment, and the mapping into DICE and CoVE reports. A joint artefact with TCG and the RATS working group, on their timeline, with its own liaison structure.
+\end{description}
+
+(A) must not wait on (B). The architectural mechanism is complete without a registered claim key: an implementation that read out the advertised captured bank and a profile document that had not yet been ratified would together produce evidence that is usable, merely not yet interoperable across vendors. The reverse dependency does hold --- (B) is meaningless without (A) --- and that asymmetry is the argument for sequencing them independently rather than jointly. Presenting them as one document converts a six-month question into a multi-year programme, and does so without improving either artefact.
+
+\begin{enumerate}
+\item \textbf{Engagement order}: the Security SIG first, to validate the problem statement and the architectural direction before any encoding is defended; then SIG-Crypto, given its ownership of \zkr, Zkn, Zks and the Zvk* family; then the CoVE task group, for how the evidence is consumed. TCG runs in parallel rather than after, because the evidence format is a joint artefact.
+\item \textbf{Required liaisons}: the Architecture Review Committee for the initial Proposal of Work; the Privileged ISA committee only if access control needs \texttt{mseccfg}, which Scope B avoids. Because DICE is a TCG specification, engagement with TCG is not a liaison of convenience but a dependency of the evidence format.
+\item \textbf{Milestones under Scope B} ($T$ = first socialisation): informal feedback from SIG-Crypto and SIG-TEE participants ($T$+2 months); Fast-Track eligibility tested with the ARC ($T$+3); 45-day public review per RVI policy~\cite{riscv-fasttrack} ($T$+5); an answer, positive or negative, within six months. The $T$+2 feedback is where the four-instruction, 192-byte footprint is put to the people who will judge ``simple''; a negative read there should end the Fast-Track attempt before the ARC milestone, not after it. The value of this path is not only speed: it fails fast.
+\item \textbf{Co-signatories that would strengthen the proposal}: BSC (EPI ecosystem credibility); a commercial implementer such as SiFive, Rivos, or Codasip; an academic cryptography group such as the team behind the original \zkr work~\cite{saarinen-2020}; a European NCC for eIDAS\,2.0 alignment.
+\end{enumerate}
+
+Under Scope A the dominant risk was political: overlap with CoVE over attestation key management. Under Scope B that risk is largely designed away, and the dominant risk becomes \textbf{indifference} --- months spent polishing a proposal that no committee has an appetite for. The two risks call for opposite tactics. Overlap is managed by formal liaison and careful drafting; indifference is only detected by socialising an unfinished proposal early, with a working prototype, and accepting a negative answer cheaply. This proposal is written for the second tactic.
+
+% =====================================================================
+\section{Conclusion}\label{sec:conclusion}
+
+\zkae adds to the RISC-V scalar cryptography family a standard architectural interface for entropy-source evidence: what the source is, what it reports about its own health and physical conditions, and which delivered bits that report refers to. The design is deliberately small --- four register-only instructions, no key, no signature and no memory access --- and explicit about its limits. It establishes origin only through the platform layer, configuration and health only as reports, and min-entropy and unpredictability not at all (\cref{tab:claims}). Four concrete attacks that this interface cannot detect are demonstrated in the accompanying reference model, and bound the mechanism precisely. The reviewed executable profile additionally establishes coherent capture, complete challenge binding, sampling-interval summaries, continuous checkpoints and domain-generation semantics. The architecture fixes the mechanism and leaves measurement schemas to profile documents, allowing the extension to proceed on its own timeline rather than that of the external bodies the interchange schema must eventually satisfy (\cref{sec:twodocs}).
+
+The value is not detection. It is that the quality of an entropy source stops being a certificate issued once at manufacture and becomes a runtime property that a relying party can interrogate, bind to the bits it actually consumed, and apply its own policy to. Positioning \zkae as a claim-producing component for the platform Attesting Environment, rather than as a parallel attestation architecture, is what makes that small enough to be tractable within RISC-V International. A prototype on an open core such as CVA6 or Ibex remains necessary before any area or latency claim is made. This work invites discussion within the RISC-V Security SIG, SIG-Crypto, the CoVE task group, TCG and the RATS community.
+
+% =====================================================================
+\section*{Acknowledgements}
+
+The decomposition into a register-only evidence interface with no signing engine, and the observation that entropy evidence belongs under DICE rather than beside it, are Suresh Sugumar's. Carlos Abellán proposed continuous attestation --- entropy quality as a runtime property rather than a manufacturing certificate --- which motivates the source-scoped monitoring state separated from transaction binding in the security architecture. Neither has reviewed this draft, and any error in rendering their contributions is the first author's.
+
+% =====================================================================
+\printbibliography
+
+% =====================================================================
+\newpage
+\appendix
+
+% --------------------------------------------------------------------
+\section{Proposed instruction encoding}\label{app:encoding}
+
+The prototype occupies the \texttt{custom-0} major opcode (\texttt{0001011}), which is the correct home for a pre-ratification experiment. A standard allocation is a separate conversation, and \cref{sec:standardisation} argues it should not be opened until the scope question is settled.
+
+\subsection{Bit layout (R-type, 32-bit)}
+\begin{figure}[!htbp]
+\centering
+\begin{bytefield}[bitwidth=1.1em,boxformatting={\centering\small}]{32}
+\bitheader{0,7,12,15,20,25,31} \\
+\bitbox{7}{funct7} & \bitbox{5}{rs2} & \bitbox{5}{rs1} &
+\bitbox{3}{funct3} & \bitbox{5}{rd} & \bitbox{7}{opcode}
+\end{bytefield}
+\caption{Standard R-type encoding used by all \zkae instructions.}
+\label{fig:rtype}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Instruction & funct7 & rs2 & rs1 & funct3 & opcode \\
+\midrule
+\texttt{zkae.rnd}  & \texttt{0000000} & context & flags & \texttt{000} & \texttt{custom-0 (0001011)} \\
+\texttt{zkae.est}  & \texttt{0000000} & \texttt{00000} & index & \texttt{001} & \texttt{custom-0 (0001011)} \\
+\texttt{zkae.info} & \texttt{0000000} & \texttt{00000} & index & \texttt{010} & \texttt{custom-0 (0001011)} \\
+\texttt{zkae.ctrl} & \texttt{0000000} & operand & operation & \texttt{011} & \texttt{custom-0 (0001011)} \\
+\bottomrule
+\end{tabular}
+\caption{Prototype encoding, discriminated on \texttt{funct3}.
+\texttt{rs2} is reserved and must be \texttt{x0} for \texttt{zkae.est} and
+\texttt{zkae.info}; \texttt{zkae.ctrl} interprets both source registers as
+values, never as hard-wired register selectors.}\label{tab:encoding}
+\end{table}
+
+Should a standard allocation in \texttt{OP} be pursued later, two findings carry over. First, encoding a mode flag in \texttt{rs2} --- \texttt{x0} for one variant and \texttt{x1} for another --- is unsound: \texttt{rs2} is a register specifier, and hard-wiring \texttt{x1}, the ABI return-address register, as a selector breaks register allocation and disassembly. Second, the candidate must be checked against instructions whose operand fields overlap part of \texttt{funct7}, not only against fully fixed rows. A review of the official \texttt{riscv-opcodes} registry~\cite{riscv-opcodes-2026} at commit \texttt{5f869fc6fead9a58a05ac2715accb8e7635e6315}, including ratified and unratified files, finds \texttt{0010100} occupied by \texttt{bset} and the \texttt{xperm*} family, \texttt{0010101}/\texttt{funct3=000} overlapped by \texttt{aes32dsi}, and \texttt{0010111}/\texttt{funct3=000} overlapped by \texttt{aes32dsmi}. The clean current candidate for four adjacent operations is \texttt{funct7=0010110} (\texttt{0x16}), \texttt{funct3=000--011}. This is a confirmed non-collision at that registry revision, not an allocation; RISC-V International remains the only authority that can reserve a standard encoding.
+
+\subsection{Status word format}
+
+Returned in \texttt{rd} by \texttt{zkae.rnd}.
+\begin{figure}[!htbp]
+\centering
+\begin{bytefield}[bitwidth=1.1em,boxformatting={\centering\small}]{32}
+\bitheader{0,16,30,31} \\
+\bitbox{2}{\scriptsize OPST} & \bitbox{14}{reserved} &
+\bitbox{16}{sample[15:0]}
+\end{bytefield}
+\caption{Lower 32 bits of \texttt{rd}; upper bits zero-extended on
+RV64. \texttt{OPST} mirrors \zkr: \texttt{00=BIST}, \texttt{01=WAIT},
+\texttt{10=ES16}, \texttt{11=DEAD}. This deliberate aliasing means an
+existing \zkr driver is promoted to \zkae with a single source-level
+change.}\label{fig:status}
+\end{figure}
+
+\subsection{Entropy quality evidence: \texttt{zkae.est}}
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{@{}rllL{6.4cm}@{}}
+\toprule
+Index & Fixed by & Name & Contents, most significant field first \\
+\midrule
+0 & profile & \texttt{EST\_QUALITY}    & \texttt{h\_min} (16, Q8.8 bits/bit) $\parallel$ \texttt{confidence} (16, Q8.8) $\parallel$ \underline{\texttt{health\_flags} (16)} $\parallel$ \texttt{alarm\_ctr} (16) \\
+1 & profile & \texttt{EST\_PHYSICAL}   & \texttt{temperature} (16, Q8.8 signed $^{\circ}$C) $\parallel$ \texttt{vdd} (16, mV) $\parallel$ \texttt{osc\_dev} (16, signed ppm) $\parallel$ reserved (16) \\
+2 & arch. & \texttt{EST\_BINDING\_LO} & accumulator $A[63{:}0]$ \\
+3 & arch. & \texttt{EST\_BINDING\_HI} & accumulator $A[127{:}64]$ \\
+4 & arch. & \texttt{EST\_FRESHNESS}  & samples delivered since the boot epoch \\
+\bottomrule
+\end{tabular}
+\caption{\texttt{zkae.est} read-out. Architecturally-fixed indices carry
+security semantics; profile-defined indices may be reallocated by a later
+profile without an architectural change (\cref{sec:profilesplit}). The
+underlined field is the exception: \texttt{health\_flags} at bits
+$[31{:}16]$ of index~0 is architecturally reserved, so a consumer that does
+not recognise the profile can still fail closed. \texttt{h\_min} is the field
+that lets a relying party express policy in the units SP\,800-90B actually
+uses; without it the evidence is uninterpretable across
+vendors.}\label{tab:est}
+\end{table}
+
+\subsection{Implementation evidence: \texttt{zkae.info}}
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{@{}rlL{7.4cm}@{}}
+\toprule
+Index & Name & Contents, most significant field first \\
+\midrule
+0 & \texttt{INFO\_VERSION} & \texttt{evidence\_format\_version} (16) $\parallel$ \texttt{impl\_version} (16) $\parallel$ \texttt{n\_est} (8) $\parallel$ \texttt{n\_info} (8) $\parallel$ \texttt{source\_type} (8) $\parallel$ reserved (8) \\
+1 & \texttt{INFO\_PROFILE} & \texttt{es\_profile\_id} (32) $\parallel$ \texttt{config\_digest} (32) \\
+2 & \texttt{INFO\_EPOCH}   & \texttt{boot\_id} (32) $\parallel$ reserved (32) \\
+\bottomrule
+\end{tabular}
+\caption{\texttt{zkae.info} read-out. \texttt{n\_est} and \texttt{n\_info}
+advertise how many indices this implementation supports, so software can
+discover the layout of a later one; an unsupported index reads as
+zero.}\label{tab:info}
+\end{table}
+
+\subsection{The evidence snapshot}
+
+The baseline profile conveys every readable index, big-endian, in order: \texttt{EST} indices $0$--$4$ followed by \texttt{INFO} indices $0$--$2$, eight XLEN words or 64 bytes on RV64. The executable architecture profile retains that canonical ordering and advertises 20 \texttt{EST} plus four \texttt{INFO} words separately, 192 bytes. In addition to current quality, physical state and binding, it carries first and last transaction freshness, capture and measurement generations, checkpoint and source-sample sequences, hardware domain identity and generation, and sticky extrema for both the transaction interval and the discrete interval since the previous source checkpoint. Source capture resets only the live interval summary after freezing it; boot, sample, measurement and checkpoint generations remain monotonic. \texttt{boot\_id} remains load-bearing, but replay appraisal now also includes domain, capture and checkpoint generations. Reserved words are zero in format version 3, and transaction-only fields are zero or their defined empty-summary sentinels in source captures; verifiers reject violations rather than silently interpreting them. Version 3 deliberately supersedes the prototype version-2 descriptor, which carried only a total word count rather than separately discoverable \texttt{EST} and \texttt{INFO} counts.
+
+Producing the baseline object costs eight register reads and the architecture profile costs 24 after one atomic capture. What signs the captured words, and under which identity, is outside this proposal --- see \cref{sec:platform}.
+
+Neither fixed-width form is the interchange format. The interchange format is the profile-defined claim set of \cref{sec:profilesplit}, carrying the captured words verbatim so that a verifier can re-derive every claim rather than trusting the attester's rendering of them.
+
+% --------------------------------------------------------------------
+\section{Software integration pseudocode}\label{app:pseudo}
+
+\subsection{Linux kernel --- \texttt{getrandom(2)} extension}
+
+\begin{lstlisting}[style=C,caption={Linux \texttt{getrandom(2)} extension (sketch).},label={lst:getrandom}]
+/* include/uapi/linux/random.h */
+#define GRND_EVIDENCE  0x0008  /* also return entropy-source evidence */
+
+/* drivers/char/random.c -- simplified */
+#define ZKAE_EST_N   5
+#define ZKAE_INFO_N  3
+
+static inline unsigned long zkae_est(unsigned long index)
+{
+    unsigned long rd;
+    asm volatile(".insn r 0x0b, 0x1, 0x00, %0, %1, x0" : "=r"(rd) : "r"(index));
+    return rd;
+}
+
+static inline unsigned long zkae_info(unsigned long index)
+{
+    unsigned long rd;
+    asm volatile(".insn r 0x0b, 0x2, 0x00, %0, %1, x0" : "=r"(rd) : "r"(index));
+    return rd;
+}
+
+ssize_t getrandom_evidence(void __user *buf, size_t buflen,
+                           void __user *ev_buf, size_t ev_len,
+                           unsigned int flags)
+{
+    uint8_t kbuf[256];
+    uint64_t words[ZKAE_EST_N + ZKAE_INFO_N];
+    size_t i, n = 0;
+
+    if (ev_len < sizeof(words) || buflen > sizeof(kbuf))
+        return -EINVAL;
+
+    /* Hot path: unchanged. The evidence describes the SOURCE; these bytes
+     * have been through the CRNG. A caller that needs the evidence to cover
+     * the bits it received must draw them with zkae.rnd and check the
+     * binding accumulator itself. */
+    get_random_bytes(kbuf, buflen);
+    if (copy_to_user(buf, kbuf, buflen))
+        return -EFAULT;
+
+    for (i = 0; i < ZKAE_EST_N; i++)
+        words[n++] = cpu_to_be64(zkae_est(i));
+    for (i = 0; i < ZKAE_INFO_N; i++)
+        words[n++] = cpu_to_be64(zkae_info(i));
+
+    if (copy_to_user(ev_buf, words, sizeof(words)))
+        return -EFAULT;
+
+    return buflen;
+}
+\end{lstlisting}
+
+Note that the syscall returns evidence, not an attestation. Signing it is the platform attestation layer's business; the kernel's role is to expose what the ISA reports without interpreting it.
+
+\subsection{Userspace verifier (off-target)}
+
+\begin{lstlisting}[style=python,caption={Off-target verifier on the relying party.},label={lst:verifier}]
+# verifier.py -- runs on the relying party, not on the RISC-V device
+import nacl.signing, nacl.exceptions
+
+def verify(evidence: bytes, nonce: bytes, signature: bytes,
+           platform_pubkey: bytes,          # provisioned; DICE's key, not ZKee's
+           expected_nonce: bytes,
+           high_water: tuple,               # last accepted (boot_id, freshness)
+           consumer_binding: bytes | None,  # what the caller computed itself
+           policy) -> bool:
+
+    try:                                              # C1: origin      [DICE]
+        nacl.signing.VerifyKey(platform_pubkey).verify(evidence + nonce, signature)
+    except nacl.exceptions.BadSignatureError:
+        return False
+    if nonce != expected_nonce:                       # C2: freshness   [DICE]
+        return False
+
+    ev = decode(evidence)                             # 8 words -> fields
+    if (ev.boot_id, ev.freshness) <= high_water:      # C2: anti-replay [ZKee]
+        return False
+    if consumer_binding is None:                      # transaction path
+        return False                                  # no C3 claim to verify
+    if ev.binding != consumer_binding:
+        return False                                  # C3: binding     [ZKee + consumer]
+    return policy(ev)                                 # C4, C5          [ZKee]
+\end{lstlisting}
+
+Only the last three checks are properties \zkae contributes; the first two would hold for any evidence package a platform attester conveys. Note what the function deliberately does not check: any property of the \emph{quality} of the delivered bits. There is no such check to write, and \cref{tab:claims} says why.
+
+\end{document}

@@ -1,0 +1,33 @@
+{
+  "zkae_v4": {
+    "repository": "vendored in integration/baseline-v4 (from the private development repository)",
+    "revision": "1480c5f0b16eba1f0709bec42279c6b2825e95f9",
+    "role": "Executable v4 Spike baseline; vendored copy used by build"
+  },
+  "cove_specification": {
+    "repository": "https://github.com/riscv-non-isa/riscv-ap-tee",
+    "revision": "fdf19ca9781497016b6b7705b54867873449e57b",
+    "role": "Draft ABI and layered attestation specification; reference only"
+  },
+  "salus": {
+    "repository": "https://github.com/rivosinc/salus",
+    "revision": "27b8d1dbeec96cbcac929c7875a21ec0af03d1bb",
+    "role": "Unmodified-runtime baseline plus a separate legacy_salus_zkre diagnostic overlay: real instruction collection, certificate signing and independently appraised diagnostic evidence"
+  },
+  "salus_sbi": {
+    "repository": "https://github.com/rivosinc/sbi-rs",
+    "revision": "10247f521a6070eb65c6fc2f52b8dc8b5fb121ca",
+    "role": "Salus pinned SBI submodule; source map reference"
+  },
+  "qemu_salus_baseline": {
+    "repository": "https://github.com/qemu/qemu",
+    "revision": "7c949c53e936aa3a658d84ab53bae5cadaa5d59c",
+    "tag": "v10.0.0",
+    "role": "Pinned full-system emulator; baseline executable retained separately from build-legacy-zkre with the experimental instruction adapter"
+  },
+  "caliptra_dpe": {
+    "repository": "https://github.com/chipsalliance/caliptra-dpe",
+    "revision": "0edc92061a031e565d087b4fd4047a28129fbd00",
+    "role": "Future protected DICE context/signing backend; not linked or executed by lab"
+  }
+}

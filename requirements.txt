@@ -1,0 +1,6 @@
+# Reference model and validation dependencies.
+#   uv venv .venv && uv pip install -r requirements.txt
+#   .venv/bin/python -m pytest -q mini-zkre
+pynacl>=1.5        # Ed25519 for the modelled DICE platform identity
+cbor2>=5.4         # COSE/EAT envelope, in the attester only -- never in the ISA model
+pytest>=7.0        # validation suite

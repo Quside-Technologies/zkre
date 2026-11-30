@@ -1,0 +1,137 @@
+% =====================================================================
+% References for ZKee proposal
+% Format: BibLaTeX (works with biber backend)
+% =====================================================================
+
+@manual{riscv-zkr,
+  title  = {{RISC-V} Cryptography Extensions Volume {I}: Scalar \& Entropy Source Instructions},
+  author = {{RISC-V International}},
+  year   = {2024},
+  note   = {Version 1.0.1, ratified},
+  url    = {https://docs.riscv.org/reference/isa/unpriv/scalar-crypto.html}
+}
+
+@techreport{nist-90b,
+  author      = {Turan, M. S. and Barker, E. and Kelsey, J. and McKay, K.
+                 and Baish, M. and Boyle, M.},
+  title       = {Recommendation for the Entropy Sources Used for Random Bit Generation},
+  institution = {National Institute of Standards and Technology},
+  type        = {NIST Special Publication},
+  number      = {800-90B},
+  year        = {2018},
+  doi         = {10.6028/NIST.SP.800-90B}
+}
+
+@techreport{bsi-ais31,
+  author      = {Killmann, W. and Schindler, W.},
+  title       = {A proposal for: Functionality classes for random number generators ({AIS} 20 / {AIS} 31)},
+  institution = {Bundesamt f\"ur Sicherheit in der Informationstechnik (BSI)},
+  year        = {2011},
+  note        = {Version 2.0}
+}
+
+@inproceedings{markettos-2009,
+  author    = {Markettos, A. T. and Moore, S. W.},
+  title     = {The Frequency Injection Attack on Ring-Oscillator-Based {TRNGs}},
+  booktitle = {Cryptographic Hardware and Embedded Systems --- {CHES} 2009},
+  series    = {LNCS},
+  volume    = {5747},
+  pages     = {317--331},
+  year      = {2009},
+  publisher = {Springer},
+  doi       = {10.1007/978-3-642-04138-9\_23}
+}
+
+@inproceedings{becker-2013,
+  author    = {Becker, G. T. and Regazzoni, F. and Paar, C. and Burleson, W. P.},
+  title     = {Stealthy Dopant-Level Hardware Trojans},
+  booktitle = {Cryptographic Hardware and Embedded Systems --- {CHES} 2013},
+  series    = {LNCS},
+  volume    = {8086},
+  pages     = {197--214},
+  year      = {2013},
+  publisher = {Springer},
+  doi       = {10.1007/978-3-642-40349-1\_12}
+}
+
+@manual{tcg-dice,
+  title  = {{DICE} Attestation Architecture},
+  author = {{Trusted Computing Group}},
+  year   = {2025},
+  note   = {Version 1.2},
+  url    = {https://trustedcomputinggroup.org/wp-content/uploads/DICE-Attestation-Architecture-v1.2_pub.pdf}
+}
+
+@misc{rfc9052,
+  author    = {Schaad, J.},
+  title     = {{CBOR} Object Signing and Encryption ({COSE}): Structures and Process},
+  series    = {Request for Comments},
+  number    = {9052},
+  year      = {2022},
+  publisher = {RFC Editor},
+  doi       = {10.17487/RFC9052}
+}
+
+@online{riscv-fasttrack,
+  author  = {{RISC-V International}},
+  title   = {Fast Track Architecture Extension Process},
+  year    = {2021},
+  url     = {https://riscv.org/blog/2021/02/risc-v-international-unveils-fast-track-architecture-extension-process-and-ratifies-zihintpause-extension/},
+  urldate = {2026-05-09}
+}
+
+@misc{saarinen-2020,
+  author = {Saarinen, M.-J. O. and Newell, G. R. and Marshall, B.},
+  title  = {Building a Modern {TRNG}: An Entropy Source Interface for {RISC-V}},
+  year   = {2020},
+  note   = {IACR Cryptology ePrint Archive, Report 2020/866},
+  url    = {https://eprint.iacr.org/2020/866}
+}
+
+@misc{rfc9334,
+  author    = {Birkholz, H. and Thaler, D. and Richardson, M. and
+               Smith, N. and Pan, W.},
+  title     = {Remote {ATtestation} procedure{S} ({RATS}) Architecture},
+  series    = {Request for Comments},
+  number    = {9334},
+  year      = {2023},
+  publisher = {RFC Editor},
+  doi       = {10.17487/RFC9334}
+}
+
+@misc{rfc9711,
+  author    = {Lundblade, L. and Mandyam, G. and O'Donoghue, C.},
+  title     = {The Entity Attestation Token ({EAT})},
+  series    = {Request for Comments},
+  number    = {9711},
+  year      = {2025},
+  publisher = {RFC Editor},
+  doi       = {10.17487/RFC9711}
+}
+
+@manual{riscv-cove,
+  title  = {{RISC-V} Confidential {VM} Extension ({CoVE})},
+  author = {{RISC-V International}},
+  year   = {2025},
+  note   = {Non-ISA specification, \texttt{riscv-non-isa/riscv-ap-tee};
+            verify version at submission time},
+  url    = {https://github.com/riscv-non-isa/riscv-ap-tee}
+}
+
+@misc{riscv-isadev-2021,
+  author       = {{RISC-V \texttt{isa-dev} mailing list}},
+  title        = {Public review for Scalar Cryptography extensions
+                  (J.~Hauser comments on {Zkr}/\texttt{seed} {CSR}
+                  access control under hypervisor)},
+  year         = {2021},
+  howpublished = {Mailing list archive},
+  note         = {Verify exact archive URL before final submission}
+}
+@online{riscv-opcodes-2026,
+  author  = {{RISC-V International}},
+  title   = {RISC-V Opcodes Registry},
+  year    = {2026},
+  url     = {https://github.com/riscv/riscv-opcodes},
+  urldate = {2026-08-19},
+  note    = {Reviewed at commit \nolinkurl{5f869fc6fead9a58a05ac2715accb8e7635e6315}}
+}

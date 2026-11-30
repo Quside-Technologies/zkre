@@ -1,0 +1,1100 @@
+% Standalone companion-paper draft. Does not replace main.tex.
+% From the repository root:
+% latexmk -pdf -interaction=nonstopmode -halt-on-error docs/zkre_entropy_evidence.tex
+% The repository .latexmkrc places outputs in build/.
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=20mm,columnsep=7mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{listings}
+\usepackage{xurl}
+\usepackage[hidelinks,hyperfootnotes=false]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries\raggedright}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalsize\bfseries\raggedright}{\thesubsection}{0.7em}{}
+\raggedbottom
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Zkre: Runtime Entropy Evidence}
+\fancyhead[R]{\small Draft --- not a RISC-V International document}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+\setlist{leftmargin=*,itemsep=3pt}
+\newcommand{\zkre}{Zkre}
+\newcommand{\zkr}{Zkr}
+\newcommand{\seed}{\texttt{seed}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,
+  frame=single,showstringspaces=false}
+\title{Zkre: Runtime Evidence for the RISC-V Entropy Source Interface\\
+  \large A proposed extension complementing Zkr}
+\author{\normalsize Suresh Sugumar $\cdot$ José Ramón Martínez Saavedra
+  $\cdot$ Jordi Prieto}
+\date{29 November 2026}
+\begin{document}
+\maketitle
+\begingroup
+\renewcommand{\thefootnote}{}
+\makeatletter
+\long\def\@makefntext#1{\noindent#1}
+\makeatother
+\footnotetext{\noindent Suresh Sugumar\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:ssugumar@quside.com}{ssugumar@quside.com}\par\smallskip
+\noindent José Ramón Martínez Saavedra\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:jmartinez@quside.com}{jmartinez@quside.com}\par\smallskip
+\noindent Jordi Prieto\\Quside Technologies S.L., Barcelona\\E-mail: \href{mailto:jprieto@quside.com}{jprieto@quside.com}}
+\endgroup
+
+\begin{abstract}
+The RISC-V \zkr{} extension separates access to an entropy source from
+conditioning and deterministic random-bit generation. Its deliberately small
+interface supports portable software and limits information exposed about a
+security-sensitive physical resource. This paper develops a complementary
+proposal, \zkre{}, for protected collection of runtime entropy evidence.
+Successful \seed{} deliveries within an explicitly owned transaction contribute
+to a binding accumulator; coherent capture associates that transcript with
+source-reported interval and lifecycle information. The proposed continuous
+monitoring contract retains source history independently of application
+transactions; source-only checkpoint export remains outside the implemented
+prototype. Existing platform attestation authenticates the resulting report,
+while an external verifier applies policy. We identify the confidentiality,
+concurrency and provenance obligations created by this additional interface.
+A single-hart Spike experiment exercises the proposed \seed{} coupling with an
+independent binding oracle, and a Salus/QEMU prototype demonstrates signed
+public-sample evidence and independent appraisal on Linux. These functional
+results do not establish ratification, physical entropy assurance or production
+readiness for secret-generating operations.
+\end{abstract}
+\par\medskip
+\noindent\textbf{Keywords:} RISC-V, entropy source, Zkr, runtime evidence,
+remote attestation, trusted collection.
+
+\paragraph{Status and provenance.}
+\zkre{} is a provisional project name, not an allocated RISC-V extension.
+This is independent follow-on work building on Saarinen, Newell and Marshall's
+entropy-interface rationale~\cite{development,modern}. It neither modifies their
+publication nor represents endorsement by its authors or RISC-V International.
+The ratified specification, rather than an earlier research draft, is the
+compatibility baseline~\cite{zkr}. Requirements below are proposed obligations
+for this design; instruction encodings and interoperable evidence formats remain
+unassigned. The name expresses the intended relationship: \zkr{} provides
+entropy; \zkre{} provides entropy evidence. The final ``e'' is a project mnemonic,
+not a suffix mandated by RISC-V naming rules. Earlier project revisions used
+the names Zkae and ZKee. Final naming is for RISC-V International to assign.
+Because control and readout are privileged-only in the initial profile
+(\S\ref{sec:ownership}), a ratified form would likely split into an
+unprivileged Zk-side contract for delivery coupling and an Sm/Ss-side
+extension for privileged control and readout.
+
+\section{Motivation and existing foundation}
+\label{sec:foundation}
+The original entropy-interface work separates a physical entropy source from
+software conditioning and a cryptographic deterministic random-bit generator
+(DRBG). It explains the rationale for polling, a small sample interface,
+destructive reads, health signaling and carefully restricted information
+flows~\cite{development}. These are foundations to preserve, not omissions to
+replace.
+
+The current \zkr{} interface exposes the \seed{} CSR at address \code{0x015}.
+Its operational states are \code{BIST=00}, \code{WAIT=01}, \code{ES16=10} and
+\code{DEAD=11}, encoded in the OPST field, bits [31:30]. Bits [15:0] carry the
+16-bit entropy sample when OPST is \code{ES16} and are zero otherwise;
+non-success states do not return usable entropy. Access and destructive-read rules remain
+those of \zkr{}, including its privilege controls~\cite{zkr}.
+
+\zkr{} already specifies entropy-source quality and health-test obligations.
+The continuous health tests in question are those of NIST SP 800-90B, such as
+the repetition count and adaptive proportion tests~\cite{sp80090b}, and the
+online tests of BSI AIS 31~\cite{ais31}. Their alarms are what \zkre{} retains
+and turns into evidence.
+Its physical-source requirements include the conditions for obtaining full
+entropy through the specified conditioning process; virtual sources have a
+separate security requirement. An authenticated declaration is not proof that
+these obligations are met. Nevertheless, an evidence extension must not weaken
+them. \zkre{} introduces no additional universal certification or
+eligibility policy. It does not remove \zkr{} conformance requirements.
+
+\subsection{The additional question}
+Local availability and health signaling do not constitute a remote,
+operation-bound evidence protocol. A relying party may need to know which source
+was involved, which interval a report covers, whether a failure occurred before
+recovery, and how a reported transaction relates to a key-generation operation.
+Answering these questions requires protected collection and authentication as
+well as source-specific interpretation.
+
+The contribution proposed here is \emph{bounded, authenticated reporting about
+entropy use}. It is not detection of every physical attack, certification of
+source construction, or a proof that an individual output is unpredictable.
+Continuous source health tests already exist. What we add is a proposed means
+to retain and appraise appropriately scoped reports about their operation.
+
+\section{What the evidence contains}
+\label{sec:contents}
+An entropy report should distinguish identity and static claims from live
+observations, interval history and operation association. These categories
+apply to both conventional TRNGs and QRNGs; their interpretation is specific to
+the source and its profile. A manufacturing certificate or source validation
+provides static context. A runtime report describes what the reporting path
+observed during use. Neither substitutes for the other.
+
+\begin{description}[style=nextline]
+\item[Source identity and configuration.]
+Source instance, implementation/profile identifier, configuration and the
+platform or workload context in which collection occurred. Authenticating a
+platform identity does not independently authenticate its claimed physical
+source construction.
+\item[Static claims and capabilities.]
+Declared source properties, supported measurements, estimator identity and
+references to external endorsements or certification. These remain claims to
+appraise against trusted information, not facts established by an ISA read.
+An estimator capability does not mean that a current estimate is available.
+\item[Live observations.]
+Profile-defined health status and alarms, and, where supported, estimates,
+confidence information and operating conditions. Units, calibration
+applicability, measurement window and age must be defined by the profile.
+Unavailable or unsupported measurements must not be interpreted as zero or
+silently replaced by a static claim. Health reporting must not disappear merely
+because an optional estimator is absent.
+\item[History and coverage.]
+Observation boundaries, retained failures, configuration changes, coverage gaps
+and applicable seed/reseed history. A currently healthy reading cannot erase
+a failure during the interval or establish the health of an earlier seed.
+\item[Operation association and freshness.]
+Challenge, protected subject, transaction/capture identity, successful-delivery
+count and binding digest. The trusted consumer establishes the further link
+from those deliveries to the operation or key. Raw secret samples are not
+part of remotely disclosed evidence.
+\end{description}
+
+The distinction between static claims and live observations builds on
+Jordi Prieto's \emph{Fixed Entropy Claim, Live Entropy Assessment}
+structure, retained in the repository's legacy evidence-profile documents.
+That richer 224-byte profile separates declared capabilities and estimator
+identity from optional live estimates and operating conditions, while keeping
+health reporting independent of optional estimator support. The current
+128-byte seed capture implements the delivery-binding and coherent-capture
+foundation; it is not a compressed encoding of, or a replacement for, that
+telemetry structure. Mapping the richer fields onto the seed-based contract
+remains versioned profile and integration work.
+
+These are proposed evidence categories, not a claim that the current compact
+capture implements every field. The seed prototype captures identities,
+counts, alarms, validity and a digest; its software envelope carries the
+challenge and subject. Rich measurements, calibration metadata and continuous
+checkpoints remain profile/integration work. The diagnostic envelope adds
+\emph{public test samples} solely for independent transcript recomputation.
+Exact implemented sizes and limits appear in \S\ref{sec:status}.
+
+\subsection{Architecture, profile and transport}
+The architectural contract defines delivery coupling, protected state,
+coherent capture and access/lifecycle behavior. A versioned evidence profile
+defines field meaning, units, supported capabilities and interpretation rules.
+The platform layer serializes and signs those fields. No entropy instruction
+needs to construct CBOR, parse a certificate or hold a signing key.
+
+Interface revision, captured-bank layout and signed-envelope format are
+separate compatibility boundaries. Collectors validate advertised lengths,
+reserved fields and capture consistency before signing; appraisers reject
+unsupported required semantics rather than guess. Future source profiles can
+add measurements without treating today's sensor set as universal. Profile
+extensibility does not permit silently changing the binding algorithm or the
+security meaning of an existing field. Disclosure remains subject to
+\S\ref{sec:disclosure}.
+
+\section{Use cases and evidence-to-decision flow}
+\label{sec:applications}
+The interface supports decisions about entropy-dependent operations, not a
+universal verdict of ``good entropy.'' The following applications distinguish
+transaction evidence, which describes particular deliveries, from source
+checkpoints, which describe an observation interval. Their implementation
+status is summarized in \S\ref{sec:status}.
+
+\paragraph{Key generation and secret release.}
+A key broker challenges a workload before releasing a database credential or
+other secret. A protected consumer obtains entropy through \seed{}, checks its
+transaction binding locally, and generates a candidate key through a measured
+conditioning/DRBG path. Evidence associates the operation, workload, challenge
+and public key; proof of possession establishes control of that key. The
+Verifier appraises the evidence, and the broker releases the secret encrypted
+to the accepted key. Samples used for private-key generation stay local.
+Neither a public key nor an entropy digest proves correct key generation
+without trust in the measured consumer. The legacy host-model demo
+exercises this application flow; the seed-based Salus demo does not yet
+implement private guest key generation or secret delivery.
+
+\paragraph{Continuous health supervision.}
+A platform scheduler requests periodic source checkpoints and additional
+reports after alarms. The Verifier tracks report age, gaps, failures and
+profile-defined trends; an operator or broker may suspend new operations,
+request maintenance or apply a defined recovery policy. Monitoring continues
+during service, rather than only at boot. Transaction evidence and continuous
+evidence answer different questions and may both be required by deployment
+policy. Missing reports are not evidence of health. Reported trends may inform
+ageing or degradation assessment, but the prototype provides neither a
+calibrated ageing estimator nor a deployed continuous monitoring service.
+Blocking future releases cannot retract a secret already delivered.
+
+\paragraph{DRBG output provenance.}
+For a virtual entropy source, an application may require evidence about the
+seed and subsequent reseeds behind the delivered output. The Verifier evaluates
+reported topology, seed-time state and reseed distance under a source-specific
+profile. A healthy report at capture time cannot validate an earlier bad seed.
+Unsupported reseed histories must not silently pass; the proposed restrictions
+are discussed in the source-history section below. The earlier host model tests
+bad-seed and reseed-boundary cases; these are not completed production DRBG
+integration in the seed-based Salus port.
+
+\paragraph{Platform admission.}
+An operator may request fresh source evidence alongside platform/TCB evidence
+before admitting a device or workload to a service. The Verifier appraises the
+reports, and the operator admits, denies or quarantines according to deployment
+policy. A source checkpoint alone does not establish the provenance of any
+particular key. An operational admission service remains outside the prototype.
+
+\paragraph{Public-sample diagnostics.}
+An integration test deliberately discloses synthetic samples so that an
+independent Verifier can recompute the binding and test the complete signing
+and appraisal path. This is the implemented Salus/QEMU seed-based demonstration.
+It validates interface behavior and association, not physical entropy quality.
+Its disclosure mode must not be used for secret key material.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=2pt,fill=black!3,align=center,
+    text width=34mm,minimum height=27mm,inner sep=3pt,font=\small},
+  flow/.style={-{Stealth[length=2mm]},thick},
+  lab/.style={font=\footnotesize,align=center,fill=white,inner sep=2pt}]
+\node[box] (source) {\textbf{Source + Zkre}\\[3pt]
+  Zkr \seed{} delivery\\Protected binding\\Coherent capture};
+\node[box,right=8mm of source] (collector) {\textbf{Collect and sign}\\[3pt]
+  Trusted firmware\\or CoVE/Salus TSM\\Platform signer};
+\node[box,right=8mm of collector] (verifier) {\textbf{Verify and appraise}\\[3pt]
+  Verifier\\Identity, freshness,\\binding and policy};
+\node[box,right=8mm of verifier] (rp) {\textbf{Decide and act}\\[3pt]
+  Relying Party\\Release a secret,\\admit, deny or alert};
+\draw[flow] (source.east) -- (collector.west);
+\draw[flow] (collector.east) -- (verifier.west);
+\draw[flow] (verifier.east) -- (rp.west);
+\node[lab,below=2mm of source] {Captured source report};
+\node[lab,below=2mm of collector] {Signed Evidence};
+\node[lab,below=2mm of verifier] {Authenticated\\Attestation Result};
+\node[lab,below=2mm of rp] {Application policy};
+\draw[flow] (verifier.north) -- ++(0,9mm) -|
+  node[lab,pos=0.25,above]{Fresh challenge and request (via workload)}
+  (collector.north);
+\end{tikzpicture}
+\caption{End-to-end roles. The trusted collector obtains the capture and invokes
+the platform signer, which may use a DICE-derived identity. The Verifier uses
+trusted reference data and appraisal policy; the Relying Party authorizes the
+application action. Arrows abstract transport through the workload. Zkre holds
+no signing key and makes no application decision.}
+\label{fig:evidence-flow}
+\end{figure*}
+
+\subsection{Who checks, and who acts?}
+Figure~\ref{fig:evidence-flow} separates collection, appraisal and the final
+decision. Local source health tests enforce the source's delivery rules. The trusted
+collector checks capture consistency and protected workload association. The
+remote Verifier authenticates the report and applies source-specific appraisal
+policy; the Relying Party acts on its authenticated result~\cite{rats}.
+DICE supplies an identity/signing foundation~\cite{dice}, and CoVE can protect
+the collection context~\cite{cove}. Neither automatically interprets entropy evidence: a source-profile
+appraisal module, reference data and deployment policy are additional software.
+Unknown or unavailable measurements must remain distinguishable from an
+acceptable reported value. Authenticity, binding, reported-quality acceptance
+and monitoring freshness are separate checks.
+
+A typical request-to-decision sequence is:
+\begin{enumerate}
+\item The Verifier issues a fresh challenge with the requested operation and
+an expiry; the collector derives the protected workload identity.
+\item The collector starts a transaction with that context. Successful
+\seed{} deliveries update the binding; local health enforcement remains active.
+\item The collector freezes, validates, copies and releases the capture, then
+submits the report to the protected signing service. For key generation, the
+measured consumer also establishes the operation-to-key association.
+\item The Verifier checks identity, signature, challenge, subject, freshness,
+binding assurance and source-profile policy. Disclosed diagnostic transcripts
+can be recomputed remotely; secret transcripts require protected local checking.
+\item The Relying Party validates the authenticated result, including its
+request, audience, subject, key where applicable, and expiry, before releasing a
+secret or allowing admission. Failure or unknown evidence follows its explicit
+policy, never an implicit healthy default.
+\end{enumerate}
+For continuous supervision, a source checkpoint replaces the consumption
+transaction; it must not be represented as evidence of key generation.
+Without CoVE or virtualization, measured protected firmware performs collection
+and invokes the platform signer. The remote roles and appraisal requirements
+remain the same, with a device/workload identity and no claim of VM isolation.
+
+\section{Scope, assets and threat model}
+The protected assets are secret entropy and key material, integrity of the
+sample-to-operation association, and integrity and freshness of the evidence
+used in an authorization decision. The attacker may control an application,
+untrusted OS or hypervisor, evidence transport, and scheduling outside the
+trusted collector. Attacks include replay, evidence substitution, context
+confusion, interrupted collection, rollback and attempts to conceal an earlier
+failure with a later healthy report.
+
+The proposed guarantees assume correct retirement of \seed{} operations,
+protected accumulator and capture state, trustworthy domain selection, a
+protected collector, and an authenticated signing path. Authentic source
+reporting is an explicit additional assumption. A compromised sensor, malicious
+conditioner or substituted entropy block may report plausible values and pass
+appraisal. Platform identity authenticates the reporting environment; it does
+not independently validate the analog source. Table~\ref{tab:claims} lists the
+intended evidence and the explicit limit for each property.
+
+\begin{table*}[t]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}YY@{}}
+\toprule
+Property & Intended evidence & Explicit limit \\
+\midrule
+Delivery binding & Ordered samples delivered during one owned transaction & Does not prove subsequent application use \\
+Report freshness & Challenge, capture identity and authenticated epochs & A fresh signature does not freshen stale measurements \\
+Interval history & Sticky failure and discontinuity records & Only as trustworthy as the reporting and observation path \\
+Operation association & Trusted consumer links transaction to output/key & A caller-provided label is insufficient \\
+Physical quality & Profile-qualified source reports and endorsements & No cryptographic proof of physical unpredictability \\
+\bottomrule
+\end{tabularx}
+\caption{Claim boundaries for the proposed extension.}
+\label{tab:claims}
+\end{table*}
+
+\section{Relationship between Zkr and Zkre}
+\label{sec:contract}
+For the initial processor profile, we propose that \zkre{} depends on \zkr{}.
+\seed{} is the sole architectural entropy-delivery path in that profile.
+\zkre{} supplies transaction control and evidence readout, not a competing
+random-number instruction. Existing software may use \zkr{} without requesting
+evidence. If it executes in a domain with an active transaction, however, its
+successful reads are included; legacy code cannot silently bypass that domain's
+binding.
+
+\subsection{Why an ISA interface? Why not a register or CSR?}
+A CSR is already part of an ISA interface: \zkr{} itself uses one. The proposed
+addition is a protected behavioral contract, not a preference for instructions
+over registers. Every successful delivery must update the correct transaction
+exactly once, and capture must freeze a consistent generation. Reading unrelated
+live registers can mix observations from different moments; allowing arbitrary
+software restoration of binding state permits transcript substitution.
+
+The prototype retains \seed{} for delivery and explores custom register-only
+operations for control, indexed evidence readout and discovery. It leaves memory
+serialization and signing to trusted platform software. Additional CSRs or a
+protected MMIO design could express equivalent evidence semantics if they also
+provide atomic delivery/binding coupling, capture consistency, access control,
+ordering and reset/domain rules. A device-specific register map alone does not
+supply that portable contract. The choice of final encoding remains open; no
+performance advantage over an equivalent CSR design is claimed.
+
+Two encodings fit the contract. In the CSR route, one privileged control CSR
+starts, seals, captures, releases and aborts transactions, and the frozen bank
+is read by index through the ratified indirect CSR access extensions
+(Smcsrind/Sscsrind, \code{miselect}/\code{mireg})~\cite{priv}. This route needs no new
+opcodes and matches a collector that runs only in privileged mode
+(\S\ref{sec:ownership}), but it spreads one logical operation over several CSR
+accesses whose ordering the specification must define. In the instruction
+route, register-only instructions carry the operation and index directly, as
+the prototype's three custom-0 operations do (control, indexed readout and
+discovery). This route keeps each operation atomic in one instruction, but it
+requires an opcode allocation, which is the hardest kind of request to obtain
+from RISC-V International. Either route must provide the same coupling,
+capture and access-control guarantees.
+
+\subsection{Ownership and context}
+\label{sec:ownership}
+In the initial profile the evidence domain is fixed rather than assigned by
+an architectural mechanism. There is one domain per hart, and it is the
+privilege level of the trusted collector: M-mode in the Spike experiment, and
+HS-mode with \code{mseccfg.SSEED=1} in the Salus/QEMU prototype. Only that
+privilege level may issue control or readout operations. While a transaction
+is preparing or active, \seed{} reads from any less-privileged or virtualized
+context must not consume a sample outside the binding. The proposed profile
+raises an illegal-instruction exception for them, as the Spike experiment
+does. This is a deliberate compatibility exception: \zkr{} software running
+in S- or U-mode with \code{mseccfg.SSEED} or \code{mseccfg.USEED} set can
+observe it during that window. The Salus/QEMU prototype reaches the same
+result through its laboratory reset policy instead: it clears
+\code{mseccfg.USEED}, so no less-privileged context can read \seed{} at all,
+and native \zkr{} rules already deny guest access. Multiple
+evidence domains, for example through RISC-V supervisor-domain isolation
+(Smmtt, currently a draft), are future work.
+
+The initial implementation uses one hart, one protected collector and at most
+one active transaction. Software cannot write accumulator contents. The domain
+identifier is not selected by an untrusted operand.
+
+Before sampling, the collector establishes a fresh challenge and a
+length-delimited operation context. Trusted metadata identifies the boot epoch,
+hart, domain and domain generation, source instance and transaction sequence.
+The challenge and operation label alone do not establish ownership. Their
+association with the requesting workload must come from protected platform
+state. The control API must have an explicit preparing state: a context-absorb
+operation outside that state fails, and a second begin cannot overwrite a live
+transaction or unreleased capture.
+
+\subsection{Retirement-coupled updates}
+Every successfully retired \seed{} read in the active domain contributes exactly
+one delivered sample. The sample delivery, successful-sample count and binding
+update are one architectural event. Speculative or faulted attempts must not
+create transcript entries or expose an unrecorded sample. This is an
+implementation obligation, not something established by a sequential simulator.
+Table~\ref{tab:outcomes} gives the transaction behavior for each read outcome.
+
+\zkr{} does not address Debug Mode (Sdext). A debugger can halt the hart and
+read \seed{} through an abstract command or the program buffer, which would
+extend or desynchronize an active transcript. We therefore require that a
+\seed{} read performed in Debug Mode during an active transaction invalidates
+that transaction and sets a discontinuity flag in its capture. This
+requirement is not implemented in the prototypes. The QEMU adapter refuses
+\seed{} accesses made through its debugger interface; the Spike experiment
+has no Debug Mode handling.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{.24\linewidth}Y@{}}
+\toprule
+Read outcome & Proposed transaction behavior \\
+\midrule
+\code{ES16} & Deliver according to \zkr{} and append the sample exactly once. \\
+\code{WAIT} & No sample or binding update; do not classify ordinary depletion as a source failure. \\
+\code{BIST} & No sample; preserve the relevant reinitialization/alarm discontinuity. This profile invalidates an active transaction interrupted by BIST. \\
+\code{DEAD} & No sample; latch terminal failure and invalidate the transaction. \\
+Access trap & No delivered sample and no binding update. \\
+No active transaction & Normal \zkr{} behavior; source monitoring continues independently. \\
+\bottomrule
+\end{tabularx}
+\caption{No new meanings are assigned to existing Zkr status codes.}
+\label{tab:outcomes}
+\end{table}
+
+A destination of \code{x0} requires instruction-specific treatment under
+Zicsr~\cite{zicsr}: \code{CSRRW} and \code{CSRRWI} suppress the read and its
+side effects, so no sample enters the transcript. The set/clear forms still
+perform the read even when the destination discards it; an allowed successful
+read must therefore be counted. A consumer cannot independently recompute a
+discarded sample, so a collector requiring recomputation must disallow that
+usage in its controlled code path. All legal
+CSR access forms must reach the same hook, not merely the instruction sequence
+used by a demonstration. Counter exhaustion must be detected before a delivery
+could escape the binding, without inventing a new \zkr{} output status. The
+transaction \code{count} and the source \code{total} counters are at least
+64 bits wide, which makes exhaustion unreachable in practice: $2^{64}$ reads at
+1\,GHz take about 585 years. A \seed{} access while either counter is exhausted
+raises an illegal-instruction exception, consistent with the existing \seed{}
+access-control traps. Both prototypes implement this check before the source
+is accessed.
+
+\subsection{Binding construction}
+The following is a candidate construction, not a frozen wire format. Let $C$
+be a canonical encoding of the protected identities and caller context, $s_i$
+the delivered 16-bit sample, and $i$ a non-wrapping successful-delivery index:
+\begin{align*}
+ A_0 &= \operatorname{SHA256}(T_{\rm init}\parallel C),\\
+ M_i &= T_{\rm sample}\parallel A_{i-1}\parallel\operatorname{enc}_{64}(i)
+       \parallel\operatorname{enc}_{16}(s_i),\\
+ A_i &= \operatorname{SHA256}(M_i).
+\end{align*}
+The domain-separation tags must distinguish this construction from the earlier
+custom-instruction profile. Integers need fixed byte order, variable-length
+fields explicit lengths, and a specified maximum context size. The new
+experiment uses the full 256-bit digest, with at most approximately 128-bit
+generic collision resistance. The earlier 128-bit accumulator offered at most
+approximately 64-bit generic collision resistance. Neither width prevents
+enumeration of a low-entropy transcript. The exact adversarial binding
+requirement still needs review before this construction is frozen.
+
+This construction has a hardware cost on the \seed{} read path. The prototype
+sample tag is 20 bytes including its terminating NUL, so each $M_i$ is
+$20+32+8+2=62$ bytes. With SHA-256 padding that needs two compression-function
+calls for every 16-bit sample. It also requires a SHA-256 core on the entropy
+path, independent of any Zknh implementation. A candidate for the next
+revision is a single streaming SHA-256 over
+$T_{\rm init}\parallel C\parallel s_1\parallel\cdots\parallel s_n\parallel
+\operatorname{enc}_{64}(n)$. It costs about one compression per 32 samples and
+exposes no per-sample chained digest, which also reduces the disclosure concern
+in \S\ref{sec:disclosure}.
+
+Unlike the earlier \code{rnd} operand, \seed{} has no per-read context argument.
+The proposed index is generated internally. A port must update both producer
+and independent verifier; substituting a CSR instruction while retaining the
+old caller-context hash would implement a different protocol.
+
+\subsection{State transitions and capture}
+\begin{samepage}
+The logical flow is:
+\begin{lstlisting}
+IDLE -> BEGIN -> PREPARING -> absorb context -> SEAL -> ACTIVE
+ACTIVE -> successful seed deliveries -> ACTIVE
+ACTIVE -> CAPTURE -> FROZEN -> copy and RELEASE -> IDLE
+PREPARING or ACTIVE -> trusted ABORT -> IDLE
+\end{lstlisting}
+\end{samepage}
+Capture terminates the transaction and freezes its binding, count, identities,
+measurement boundaries and failure history as one immutable generation. It does
+not contain raw samples; digest disclosure still requires the precautions in
+\S\ref{sec:disclosure}. A second capture cannot overwrite an
+unreleased bank. Reads after capture do not extend the frozen transcript.
+Signing consumes only a trusted copy of a validated capture; failure in capture,
+copy, release or lifecycle checks must not produce accepted partial evidence.
+
+An empty transaction is not consumption evidence. Source-only capture has a
+different lifecycle tag and explicit absent-binding representation, rather than
+pretending that a zero-sample transaction describes key generation.
+
+\section{Source history, continuous supervision and DRBGs}
+Boot evidence describes source state at bring-up; transaction evidence describes
+a bounded consumption operation; continuous evidence comprises repeated
+source-scoped checkpoints during service. Boot evidence does not establish the
+health of later key generation. Transaction restart must not erase source-wide
+alarm history. Closing a continuous checkpoint interval belongs to the trusted
+monitoring service, so an untrusted caller cannot fragment or suppress history.
+
+\zkr{} already requires a nonfatal BIST alarm to remain latched until polled at
+least once~\cite{zkr}. A failure and recovery between polls therefore does not
+simply erase that alarm. The additional requirement proposed here is retained
+history beyond the acknowledging poll, associated with a transaction, consumer
+or reporting interval. This matters when another consumer polls the source
+before a later evidence request.
+
+Under the proposed continuous monitoring contract, source observations occur
+independently of \seed{} reads. A checkpoint records an observation interval,
+sticky alarms, measurement identity/age, configuration changes and coverage
+gaps. An authorized scheduler requests checkpoints; verifier policy sets
+acceptable age and missing-report behavior. Evidence export does not replace
+immediate local output suppression on failure.
+
+The current simulator source injects faults on \seed{} reads. Native engine
+unit tests explicitly invoke an asynchronous observation hook to check alarm
+retention between deliveries. This validates the retention state machine, not
+an independently running physical monitor or a continuous reporting service.
+Source-only checkpoint export remains unimplemented.
+
+Transaction binding is per consumer. Source history may be shared across
+consumers. The hardware/reporting contract must associate the delivered output
+with the appropriate observation interval; hashing samples alongside a current
+sensor reading does not establish this association by itself. Buffered outputs
+need generation-time provenance or a conservative drain/invalidation rule when
+the source changes state.
+
+For a virtual \seed{} source backed by a DRBG, the transcript binds delivered
+DRBG output, not direct physical noise. Evidence must identify this topology and
+the seed/reseed provenance claimed by the trusted producer. A current healthy
+report cannot repair an unhealthy seed. Until authenticated multi-reseed history
+is represented, a transaction crossing a reseed boundary should fail closed.
+These restrictions are profile decisions, additional to the existing virtual
+source requirements of \zkr{}.
+
+\section{Information disclosure is a first-class design constraint}
+\label{sec:disclosure}
+The entropy-interface rationale deliberately minimizes observable source
+information~\cite{development,zkr}. Runtime evidence introduces new information
+flows and must justify them. Authentication does not make a report confidential,
+and an authenticated requester may still be malicious.
+
+\begin{enumerate}
+\item \textbf{Protect samples and intermediate state.} Production evidence must
+not publish secret samples, raw noise, DRBG state or a sequence of intermediate
+accumulators. With a known prior accumulator and context, a digest update over
+one 16-bit unknown sample can be exhaustively tested. Even a final digest can
+be a guessing oracle when the unknown transcript has little conditional
+entropy. Domain separation and a nonce do not prevent that enumeration.
+\item \textbf{Review final-binding disclosure.} Restrict public transcript
+recomputation to disclosed diagnostic samples. For secret-generating operations,
+prefer a trusted consumer's internal comparison and an authenticated operation
+result unless a quantified leakage analysis justifies export of the digest.
+This choice changes the attestation claims and requires an explicit profile;
+it is not yet a proved solution for the existing evidence bank.
+\item \textbf{Minimize health detail.} Prefer bounded failure classes and
+interval summaries to raw test statistics. Precise estimates, environmental
+values and timing may assist fault injection or identify a device. Their export
+requires source-specific security review, access policy and, where appropriate,
+aggregation and rate limits.
+\item \textbf{Separate test mode.} A raw-noise characterization interface remains
+outside the production evidence path. Evidence capture must not enable it or
+reset health tests. Preserve the baseline's exclusion between raw-noise testing
+and ordinary entropy delivery: \zkr{} suggests a separate GetNoise test
+interface, with a non-normative \code{mnoise} CSR, for raw-noise
+characterization~\cite[\S31.1.7]{zkr}.
+\end{enumerate}
+
+For the first \zkre{} prototype, evidence control and readout should therefore
+be confined to a protected collector. This does not claim that all \zkr{} reads
+must be machine-mode-only: access to entropy and access to richer evidence are
+separate permissions. A production profile must state who can see each field.
+
+\section{Concurrency and lifecycle}
+The initial profile serializes transactions on one hart. An interrupt does not
+automatically clear the accumulator. Trusted interrupt code must not consume
+\seed{} in the same active domain unless that consumption is intentionally part
+of the transcript. If ownership cannot be maintained, the manager aborts the
+transaction. Shared source depletion remains a possible denial of service.
+
+Multiple domains require protected accumulator selection and capture ownership.
+Multiple harts require a specified ordering and shared-source accounting model;
+neither is supplied merely by allocating another register. Initial transactions
+are not migratable. Reset, domain reassignment, or suspend with uncertain state
+continuity invalidates active and frozen transactions. New boot/domain epochs
+must be authenticated and resistant to rollback; a software-reset counter alone
+is insufficient. Restoring a snapshot must not recreate an accepted history.
+
+Virtualization also requires a defined choice between physical and virtual
+\seed{} providers. An untrusted hypervisor must not supply a software transcript
+and label it a hardware-bound transaction. A confidential-computing profile
+needs a protected source/collector path and explicit subject association; that
+is a platform requirement, not a consequence of an instruction name.
+
+Access from S- and U-mode is governed by \code{mseccfg.SSEED} and
+\code{mseccfg.USEED}~\cite[\S31.1.4]{zkr}, defined in the privileged
+architecture~\cite{priv}. With the hypervisor extension,
+VS- and VU-mode accesses to \seed{} never reach the source directly: they
+trap to HS-mode, as virtual-instruction exceptions where the access can be
+emulated, so the hypervisor is the component that emulates guest reads.
+A \seed{} value returned by hypervisor emulation is never a hardware-bound
+delivery. It may be reported only under the virtual-source topology, and a
+collector must not include it in a transaction that claims physical binding.
+
+\section{How Zkre fits RATS, DICE and CoVE}
+\label{sec:ecosystem}
+These mechanisms have complementary roles rather than forming a single
+hierarchy. \zkre{} is an evidence-producing component within the platform's
+attestation system.
+
+\begin{description}[style=nextline]
+\item[IETF RATS: the roles and information flow.]
+The platform acts as Attester. Evidence is appraised by a Verifier using
+Endorsements, Reference Values and appraisal policy. The Relying Party consumes
+an authenticated Attestation Result and makes the application decision~\cite{rats}.
+\item[TCG DICE: identity and signing foundation.]
+A DICE-based implementation can supply measured identities and derived
+keys~\cite{dice}.
+The integration uses a protected signing service to authenticate runtime
+claims; it need not modify DICE key derivation. DICE alone neither defines this
+collection API nor makes a source's measurements truthful.
+\item[RISC-V CoVE: protected execution and collection context.]
+A CoVE TSM can derive the confidential workload's subject, protect collection
+and invoke its attestation service~\cite{cove}. Salus supplies that context in the
+prototype. CoVE is not required on a platform that provides an equivalent
+protected firmware path.
+\item[Zkre: entropy-use evidence.]
+The extension couples successful \seed{} deliveries to binding and capture.
+It supplies neither a new root of trust nor a universal eligibility policy.
+\end{description}
+
+EAT~\cite{eat}/COSE~\cite{cose} and TCG evidence structures are possible
+profile-level carriers, not
+hardware requirements. The current Salus port instead uses its explicitly
+versioned private certificate payload. Interoperable mappings, registered claim
+identifiers and endorsement handling require separate profile work.
+
+\subsection{Deployment and external-device evidence}
+Table~\ref{tab:deploy} compares three deployment paths that can share the same
+evidence semantics.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}YY@{}}
+\toprule
+Deployment & Collection and authentication & Additional obligations \\
+\midrule
+No virtualization & Protected firmware collects; a platform signing service authenticates evidence & Protect collector memory, keys, ownership and calling interface; no VM-isolation claim \\
+CoVE/Salus & TSM derives workload subject, collects and invokes its evidence signer & Protect guest/TSM handoff; bind evidence to the actual requesting workload \\
+External module & Device collects reports; SPDM supplies component authentication and evidence retrieval & Define an entropy-specific mapping and, if claimed, binding to transferred bytes \\
+\bottomrule
+\end{tabularx}
+\caption{Different deployment paths can share evidence semantics.}
+\label{tab:deploy}
+\end{table}
+
+SPDM is complementary rather than a prerequisite for \zkre{}~\cite{spdm}.
+Common semantics may be mapped to processor-local captures and external-device
+reports without claiming identical instruction interfaces or byte layouts.
+Neither a signed component report nor a Zkre transcript alone proves that an
+application used the attested bytes. A measured conditioning/DRBG/key-generation
+path must establish that final association. The proposed extension need not
+change DICE key derivation; it adds claims to a protected collection/signing path.
+
+\subsection{Software integration responsibilities}
+A complete deployment extends more than the TSM. Firmware establishes entropy
+access, trusted boot identity and reset epochs. The collector owns context,
+capture validation and failure handling; it must never become an oracle that
+signs arbitrary caller-supplied evidence. A measured consumer and attestation
+client associate the request with the operation and transport the response.
+The signing adapter authenticates the exact validated claims using protected
+platform keys.
+
+A source-profile appraisal module extends the Verifier with interpretation,
+trusted reference data, calibration applicability and persistent replay/history
+state. A Relying Party validates the result's audience, request, subject, key
+and expiry before acting. Continuous supervision additionally needs a trusted
+scheduler, durable history, missing-report detection and recovery rules. If an
+operation requires both transaction assurance and ongoing monitoring, acceptance
+requires both checks to pass; a fresh transaction cannot fill a monitoring gap.
+
+Discovery and the software ABI are intended to follow existing RISC-V paths.
+None of them is implemented in the prototypes. Software would discover the
+extension from the ISA string, the device-tree \code{riscv,isa-extensions}
+property or the ACPI RHCT table; these paths do not depend on the final
+encoding. Platforms without virtualization would expose collection through an
+SBI extension in the experimental extension-ID range. The Salus path would
+expose it as a CoVE TSM ABI call. The bank magic and revision (word 0,
+Appendix~\ref{app:normative}) identify the evidence profile. The prototypes
+implement only an in-band discovery operation that reports the supported
+revision, bank length and maximum context length.
+
+Optional OS randomness APIs or cryptographic-library providers can expose these
+services to applications. They are integration choices, not existing standard
+APIs introduced by this proposal. Production secret-generating paths require
+protected local binding checks and measured key/DRBG association, rather than
+export of secret samples for remote recomputation.
+
+\section{Related work}
+\label{sec:related}
+Existing mechanisms either deliver entropy or certify a source statically. None
+of those below binds the samples actually delivered to an operation together
+with runtime health evidence, which is the gap \zkre{} addresses.
+
+\begin{description}[style=nextline]
+\item[Arm TRNG Firmware Interface.]
+Defines a firmware call through which software obtains entropy from a platform
+TRNG, plus a UUID identifying the implementation~\cite{armtrng}. It reports no
+health history and no association between returned bits and a consuming
+operation.
+\item[x86 RDSEED and RDRAND.]
+Return a value and signal success or failure through the carry
+flag~\cite{intelsdm}. Failure means temporary unavailability; no report or
+evidence is produced.
+\item[TPM 2.0 \code{GetRandom}.]
+Returns bytes from the TPM's random number generator~\cite{tpm}. TPM
+attestation authenticates PCR state and other TPM-held data, not the health
+history of the bytes returned.
+\item[NIST ESV certificates.]
+The Entropy Source Validation program certifies entropy source designs against
+SP 800-90B~\cite{esv,sp80090b}. A certificate is static evidence about a design
+and its documented operating conditions. It does not report whether a deployed
+source was healthy when a particular key was generated. A Verifier can use an
+ESV certificate as an endorsement when appraising \zkre{} reports.
+\item[Arm CCA realm attestation.]
+Realm attestation tokens authenticate platform and realm measurements to a
+remote Verifier~\cite{armcca}. They do not describe entropy delivered to the
+realm; entropy evidence could be carried alongside them.
+\item[SPDM measurements.]
+SPDM authenticates components and retrieves signed
+measurements~\cite{spdm}. Using it for entropy evidence needs an
+entropy-specific measurement mapping (Table~\ref{tab:deploy}).
+\end{description}
+
+\section{Implementation status and validation}
+\label{sec:status}
+Two application demonstrations complement the seed-binding tests: a legacy
+Spike~\cite{spike}/host-model key and secret release path, and a current
+Salus~\cite{salus}/QEMU~\cite{qemu} public-sample diagnostic path with signature and
+binding appraisal. The latter uses a private format, fixed regression challenge
+and locally enrolled test identity, not a production DICE chain. Continuous
+monitoring and application key generation are not thereby demonstrated inside
+the real Salus guest. Existing synthetic sources cannot validate physical
+entropy quality.
+
+\paragraph{Seed-binding experiment.}
+The \code{zkre/} target executes a freestanding RV64 M-mode collector on
+Spike, without a proxy kernel or C library. The \seed{} CSR routes all six CSR
+instruction forms to a common delivery/binding operation. The experiment checks
+illegal read-only access, discarded destinations, waits, BIST recovery, terminal
+DEAD, busy-state rejection and immutable capture. Python's SHA-256 oracle
+independently recomputes the emitted transcript; enabling instruction/commit
+logging must not change it. Host state-machine tests cover asynchronous alarm
+retention and exhaustion checks. The validated Linux baseline is tag
+\code{paper-v1} of the accompanying repository: Ubuntu 24.04 CI passed 15 Spike
+cases, the native C++ engine test, 88 legacy-model tests, 19 signed-format unit
+tests and seven Salus/QEMU scenarios. The
+\href{https://github.com/Quside-Technologies/zkre/releases/tag/paper-v1}{release notes for that tag}
+link the CI run, which records both the seed-contract and signed-flow results.
+
+The initial laboratory profile retains a single-word operation context and
+revision-1 bank for regression. Revision 2 stages up to 256 bytes before allowing
+sampling. The Salus collector supplies the complete 64-byte challenge and a
+protected workload subject in a length-delimited 76-byte context. Its initial
+SHA-256 domain tag is \code{ZKRE-CONTEXT-INIT-v2}; subsequent samples retain the
+indexed sample tag \code{ZKRE-SEED-SAMPLE-v1}. Both tags include their
+terminating NUL byte; Appendix~\ref{app:normative} gives the exact inputs. The
+128-byte immutable capture has a distinct revision-2 identifier. A separately versioned 232-byte diagnostic payload contains the
+challenge, subject, bank and eight public test samples, signed by Salus through
+its existing TCB-info certificate path.
+
+The QEMU adapter preserves native \zkr{} permission and CSR read-side-effect
+checks. Its explicit laboratory reset policy grants SSEED to the trusted HS
+collector; this is not an OpenSBI implementation. Guest seed and evidence
+accesses are denied. Collection is synchronous in a per-hart manager slot,
+with bounded polling, no certificate after DEAD or timeout, and sticky failure
+evidence after BIST recovery. The independent host verifier checks an enrolled
+CDI key, challenge, subject, SHA-256 transcript and alarm policy; lying-report
+and predictable-output (Trojan) controls remain accepted known limits.
+
+Fixed boot/source identifiers, deterministic public samples and reference-boot
+key enrollment are laboratory fixtures. Production DICE-chain validation,
+private guest key generation, production domain scheduling, persistent epochs
+and source-only continuous checkpoint export are not implemented by this port.
+The 128-byte bank does not replace the older profile's rich 224-byte telemetry.
+Legacy \code{rnd}-based pipelines remain separately identified regression
+fixtures. Linux build logs and signed-flow reports are recorded by CI; the run
+guide identifies the tested revision and result. Table~\ref{tab:results}
+separates what was demonstrated from work outside the prototype.
+
+\begin{table}[ht]
+\small
+\caption{Functional results and work outside the prototype.}
+\label{tab:results}
+\begin{tabularx}{\columnwidth}{@{}Y Y@{}}
+\toprule
+Demonstrated on Linux & Outside the implemented prototype \\
+\midrule
+CSR delivery/binding semantics; immutable capture; independent hash oracle &
+Physical monitoring, buffered-output provenance and multi-reseed history \\
+\addlinespace
+Salus-signed public samples; challenge/subject checks; guest access denial &
+Production DICE-chain validation, secret key generation and domain scheduling \\
+\addlinespace
+DEAD/timeout suppress certificates; BIST recovery retains failure evidence &
+Persistent epochs and source-only continuous checkpoint export \\
+\addlinespace
+Rejection of invalid signatures, keys, nonces, subjects and replays; lying-report and predictable-output controls
+remain accepted known limits &
+Physical leakage, speculative execution and silicon cost assessment \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Functional simulator tests establish state-machine and integration behavior.
+They do not establish silicon timing, physical leakage, area, power or
+speculative-execution safety. Those require separate implementation evidence.
+
+\section{Decisions before freezing the proposal}
+The following issues affect security or interoperability and are not editorial:
+\begin{itemize}
+\item Evidence access restrictions and safe disclosure of binding digests,
+especially for low-entropy or partially known sample transcripts.
+\item Digest strength, canonical context encoding, transaction identity and
+versioned evidence layout; the old 224-byte layout is not assumed sufficient.
+\item Recovery behavior when recording cannot complete for reasons other than
+counter exhaustion; interaction with all \zkr{} access forms and virtual
+sources.
+\item Protected source-to-interval association, including buffered samples and
+multi-reseed histories.
+\item RV32 representation, discovery, privileged integration, and whether
+control/readout uses new instructions or additional CSRs.
+\end{itemize}
+Progress need not wait for a full production platform. A narrowly scoped,
+protected, single-hart diagnostic implementation can test the proposed contract
+while these decisions remain visible. It must not be described as a completed
+standard or as production assurance for secret key generation.
+
+\subsection{Specification and reproducibility artifacts}
+Two specifications should remain distinct: the architectural delivery/capture
+contract and the evidence profile mapping it into platform attestation.
+Experimental custom encodings and private payloads allow functional testing
+without implying a standard allocation or interoperability. Legacy opcode
+surveys are not reservations; a standardization submission requires a fresh
+encoding review and the applicable RISC-V process. No acceptance route or
+schedule is assumed here.
+
+The accompanying \href{https://github.com/Quside-Technologies/zkre}{repository} retains
+the Linux build guide, integration contracts, executable tests and earlier
+models. The current entry points are \code{docs/linux\_demo.md},
+\code{docs/integration\_specification.md}, \code{zkre/} and
+\code{integration/salus\_zkre/}. Legacy source-checkpoint, domain/lifecycle
+and key-release models preserve additional design and regression evidence;
+they must not be mistaken for features already ported into the seed diagnostic.
+
+\section{Conclusion}
+\zkre{} proposes runtime evidence around the established \zkr{} delivery
+contract, preserving health enforcement and platform authentication. The
+Spike and Salus/QEMU prototypes demonstrate the \seed{} binding contract and a
+signed diagnostic flow with independent appraisal on Linux. Useful provenance
+must not expose secret entropy or create new attack oracles. Continuous
+checkpoint export and production assurance for secret-generating operations
+remain outside these functional results.
+
+\appendix
+\section{Normative summary of the laboratory profile}
+\label{app:normative}
+This appendix summarizes the experimental contract implemented by
+\code{zkre/engine.h} and shared by the Spike and Salus/QEMU prototypes. It is a
+laboratory profile, not a frozen wire format. All multi-byte integers are
+big-endian.
+
+\paragraph{States and operations.}
+The collector state is \code{IDLE}, \code{PREPARING}, \code{ACTIVE} or
+\code{FROZEN}. Seven control operations exist across two revisions.
+Table~\ref{tab:ops} gives their legal states. An operation in any other state
+returns \code{BAD\_STATE}. A non-zero argument to an operation that takes none
+returns \code{BAD\_ARGUMENT}. The return codes are \code{OK}, \code{BAD\_STATE},
+\code{BAD\_ARGUMENT} and \code{EXHAUSTED}. A \seed{} read while
+\code{PREPARING} raises an illegal-instruction exception.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}p{.34\columnwidth}p{.22\columnwidth}Y@{}}
+\toprule
+Operation & From & Effect \\
+\midrule
+\code{BEGIN} & \code{IDLE} & Rev.~1: 64-bit context; computes $A_0$; to \code{ACTIVE} \\
+\code{BEGIN\_CONTEXT} & \code{IDLE} & Rev.~2: declares a 1--256-byte context; to \code{PREPARING} \\
+\code{ABSORB\_CONTEXT} & \code{PREPARING} & Appends up to 8 bytes; unused trailing bytes must be zero \\
+\code{SEAL\_CONTEXT} & \code{PREPARING} & All declared bytes absorbed; computes $A_0$; to \code{ACTIVE} \\
+\code{CAPTURE} & \code{ACTIVE} & At least one delivery; freezes the bank; to \code{FROZEN} \\
+\code{RELEASE} & \code{FROZEN} & Clears the bank; to \code{IDLE} \\
+\code{ABORT} & \code{PREPARING} or \code{ACTIVE} & Clears state; to \code{IDLE} \\
+\bottomrule
+\end{tabularx}
+\caption{Control operations of the laboratory profile. Both begin operations
+return \code{EXHAUSTED} if the transaction serial cannot advance.}
+\label{tab:ops}
+\end{table}
+
+\paragraph{Binding inputs.}
+The domain-separation tags are $T_1=$ \code{ZKRE-SEED-INIT-v1}, $T_2=$
+\code{ZKRE-CONTEXT-INIT-v2} and $T_s=$ \code{ZKRE-SEED-SAMPLE-v1}, each
+\emph{including its terminating NUL byte}; an implementation that omits it
+computes a different digest. Let
+$H=\operatorname{enc}_{64}(1)\parallel\operatorname{enc}_{64}(\mathit{hart})
+\parallel\operatorname{enc}_{64}(1)\parallel\operatorname{enc}_{64}(\mathit{serial})$,
+where the two constant words are the laboratory boot and source identifiers.
+Then
+\begin{align*}
+A_0^{(1)} &= \operatorname{SHA256}(T_1\parallel H\parallel
+  \operatorname{enc}_{64}(\mathit{context})),\\
+A_0^{(2)} &= \operatorname{SHA256}(T_2\parallel H\parallel
+  \operatorname{enc}_{64}(\ell)\parallel C),\\
+A_i &= \operatorname{SHA256}(T_s\parallel A_{i-1}\parallel
+  \operatorname{enc}_{64}(i)\parallel\operatorname{enc}_{16}(s_i)),
+\end{align*}
+where $C$ is the $\ell$-byte revision-2 context. The Salus collector uses the
+76-byte context $\operatorname{enc}_{16}(64)\parallel\mathit{challenge}_{64}
+\parallel\operatorname{enc}_{16}(8)\parallel\operatorname{enc}_{64}(\mathit{subject})$.
+
+\paragraph{Captured bank.}
+Capture freezes sixteen 64-bit words (128 bytes), listed in
+Table~\ref{tab:bank}. Words 2 and 4 hold fixed laboratory constants, not
+persistent boot epochs or source identities.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}p{.16\columnwidth}Y@{}}
+\toprule
+Word & Content \\
+\midrule
+0 & ASCII \code{ZKRE} in the upper 32 bits; revision in the lower 32 bits \\
+1 & Length in words (16) \\
+2 & Boot epoch (laboratory constant 1) \\
+3 & Hart \\
+4 & Source (laboratory constant 1) \\
+5 & Transaction serial \\
+6 & Successful deliveries in the transaction (\code{count}) \\
+7 & Successful deliveries since reset (\code{total}) \\
+8 & Alarms during the transaction \\
+9 & Sticky source alarms \\
+10--13 & Binding digest $A_n$ \\
+14 & Validity: 1 if no alarm occurred during the transaction \\
+15 & Reserved, zero \\
+\bottomrule
+\end{tabularx}
+\caption{Captured evidence bank.}
+\label{tab:bank}
+\end{table}
+
+\paragraph{Readout and discovery.}
+Indexed readout returns word $k$ of the bank while \code{FROZEN} and $k<16$, and
+zero otherwise. Discovery index 0 returns the highest supported revision (2),
+index 1 the bank length in words (16) and index 2 the maximum context length in
+bytes (256). The prototypes require RV64. An RV32 profile would read each 64-bit
+word in two halves; that representation is not implemented.
+
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{2pt}
+\bibitem{development}
+M.-J. O. Saarinen, G. R. Newell and B. Marshall.
+\emph{Development of the RISC-V Entropy Source Interface}.
+IACR ePrint 2020/866, revision 11 November 2021; subsequently published in
+Journal of Cryptographic Engineering (2022).
+\href{https://pqshield.com/wp-content/uploads/2022/01/2020-866.pdf}{Author-hosted preprint}.
+\bibitem{modern}
+M.-J. O. Saarinen, G. R. Newell and B. Marshall.
+\emph{Building a Modern TRNG: An Entropy Source Interface for RISC-V}.
+ASHES 2020. \url{https://doi.org/10.1145/3411504.3421212}.
+\bibitem{zkr}
+RISC-V International. \emph{Cryptography Extensions: Scalar \& Entropy Source
+Instructions, Version 1.0.1}. ISA library snapshot 20260120, sections 31.1.4
+and 31.1.7. Accessed 29 November 2026.
+\href{https://docs.riscv.org/reference/isa/v20260120/unpriv/scalar-crypto.html}{Online specification}.
+\bibitem{rats}
+H. Birkholz et al. \emph{Remote ATtestation procedureS (RATS) Architecture}.
+RFC 9334, January 2023. \url{https://www.rfc-editor.org/rfc/rfc9334}.
+\bibitem{zicsr}
+RISC-V International. \emph{Zicsr Extension for Control and Status Register
+Instructions, Version 2.0}. ISA library snapshot 20260120.
+\href{https://docs.riscv.org/reference/isa/v20260120/unpriv/zicsr.html}{Online specification}.
+\bibitem{spdm}
+DMTF. \emph{Security Protocol and Data Model (SPDM) Specification}.
+DSP0274, version 1.4.0, 25 May 2025.
+\href{https://www.dmtf.org/sites/default/files/standards/documents/DSP0274_1.4.0.pdf}{Specification PDF}.
+\bibitem{priv}
+RISC-V International. \emph{The RISC-V Instruction Set Manual, Volume II:
+Privileged Architecture}. ISA library snapshot 20260120.
+\bibitem{sp80090b}
+M. S. Turan, E. Barker, J. Kelsey, K. A. McKay, M. L. Baish and M. Boyle.
+\emph{Recommendation for the Entropy Sources Used for Random Bit Generation}.
+NIST SP 800-90B, January 2018. \url{https://doi.org/10.6028/NIST.SP.800-90B}.
+\bibitem{ais31}
+Bundesamt f\"ur Sicherheit in der Informationstechnik (BSI).
+\emph{A Proposal for: Functionality Classes for Random Number Generators},
+version 3.0, 17 September 2024. Mathematical-technical reference for AIS 20
+and AIS 31.
+\bibitem{dice}
+Trusted Computing Group. \emph{DICE Layering Architecture}, July 2020; and
+\emph{DICE Attestation Architecture}, version 1.1, revision 0.18, January 2024.
+\bibitem{cove}
+RISC-V International. \emph{RISC-V Confidential VM Extension (CoVE): AP-TEE
+specification}. Draft, not ratified; repository riscv-non-isa/riscv-ap-tee at
+revision \code{fdf19ca}. \url{https://github.com/riscv-non-isa/riscv-ap-tee}.
+\bibitem{eat}
+L. Lundblade, G. Mandyam, J. O'Donoghue and C. Wallace. \emph{The Entity
+Attestation Token (EAT)}. RFC 9711, April 2025.
+\url{https://www.rfc-editor.org/rfc/rfc9711}.
+\bibitem{cose}
+J. Schaad. \emph{CBOR Object Signing and Encryption (COSE): Structures and
+Process}. RFC 9052, August 2022. \url{https://www.rfc-editor.org/rfc/rfc9052}.
+\bibitem{spike}
+RISC-V Software. \emph{Spike RISC-V ISA Simulator} (riscv-isa-sim), revision
+\code{c54717c}. \url{https://github.com/riscv-software-src/riscv-isa-sim}.
+\bibitem{salus}
+Rivos Inc. \emph{Salus}, revision \code{27b8d1d}. \url{https://github.com/rivosinc/salus}.
+\bibitem{qemu}
+QEMU Project. \emph{QEMU}, version 10.0.0 (revision \code{7c949c5}).
+\url{https://github.com/qemu/qemu}.
+\bibitem{armtrng}
+Arm Limited. \emph{Arm True Random Number Generator Firmware Interface},
+version 1.0. ARM DEN 0098, January 2022.
+\bibitem{intelsdm}
+Intel Corporation. \emph{Intel 64 and IA-32 Architectures Software
+Developer's Manual}, instructions RDRAND and RDSEED.
+\bibitem{tpm}
+Trusted Computing Group. \emph{Trusted Platform Module Library, Part 3:
+Commands}, family 2.0, command \code{TPM2\_GetRandom}.
+\bibitem{esv}
+NIST. \emph{Entropy Source Validation (ESV)}, Cryptographic Module Validation
+Program.
+\bibitem{armcca}
+Arm Limited. \emph{Realm Management Monitor specification}, version 1.0.
+ARM DEN 0137. The CCA attestation token is a profile of EAT~\cite{eat}.
+\end{thebibliography}
+\end{document}
