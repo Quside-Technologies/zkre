@@ -20,7 +20,6 @@ allocation, and the synthetic demos do not establish entropy-source conformance.
 | Linux setup, demos and recorded results | [Linux guide](docs/linux_demo.md) |
 | Use cases and implementation boundaries | [Use-case guide](docs/use_cases.md) |
 | Coverage of earlier work in the paper | [Paper coverage map](docs/paper_coverage.md) |
-| Open points before the paper is RISC-V ready | [Paper open points](docs/paper_open_points.md) |
 | Presentation slides | [Current PowerPoint](deck/zkre-concept.pptx) · [PDF](deck/zkre-concept.pdf) · [Guide](deck/README.md) |
 
 The new `zkre/` experiment executes real `seed` CSR instructions in Spike and
