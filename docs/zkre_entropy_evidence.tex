@@ -390,6 +390,20 @@ ordering and reset/domain rules. A device-specific register map alone does not
 supply that portable contract. The choice of final encoding remains open; no
 performance advantage over an equivalent CSR design is claimed.
 
+Two encodings fit the contract. In the CSR route, one privileged control CSR
+starts, seals, captures, releases and aborts transactions, and the frozen bank
+is read by index through the ratified indirect CSR access extensions
+(Smcsrind/Sscsrind, \code{miselect}/\code{mireg}). This route needs no new
+opcodes and matches a collector that runs only in privileged mode
+(\S\ref{sec:ownership}), but it spreads one logical operation over several CSR
+accesses whose ordering the specification must define. In the instruction
+route, register-only instructions carry the operation and index directly, as
+the prototype's three custom-0 operations do (control, indexed readout and
+discovery). This route keeps each operation atomic in one instruction, but it
+requires an opcode allocation, which is the hardest kind of request to obtain
+from RISC-V International. Either route must provide the same coupling,
+capture and access-control guarantees.
+
 \subsection{Ownership and context}
 \label{sec:ownership}
 In the initial profile the evidence domain is fixed rather than assigned by
