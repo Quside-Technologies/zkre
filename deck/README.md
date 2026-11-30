@@ -24,7 +24,7 @@ Diagrams, connectors and tables are editable PowerPoint objects. Speaker notes
 record sources and qualifications. The current Salus demo uses public diagnostic
 samples; private guest key generation, production DICE-chain verification and
 continuous checkpoint export are not claimed as implemented. Slide 18 records
-existing Linux validation at code revision 2ffd603; rebuilding this deck does not
+existing Linux validation at tag paper-v1; rebuilding this deck does not
 rerun those simulations.
 
 ## Build
