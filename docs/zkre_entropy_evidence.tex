@@ -784,7 +784,7 @@ accesses are denied. Collection is synchronous in a per-hart manager slot,
 with bounded polling, no certificate after DEAD or timeout, and sticky failure
 evidence after BIST recovery. The independent host verifier checks an enrolled
 CDI key, challenge, subject, SHA-256 transcript and alarm policy; lying-report
-and predictable-output controls remain accepted known limits.
+and predictable-output (Trojan) controls remain accepted known limits.
 
 Fixed boot/source identifiers, deterministic public samples and reference-boot
 key enrollment are laboratory fixtures. Production DICE-chain validation,
@@ -811,7 +811,7 @@ Production DICE-chain validation, secret key generation and domain scheduling \\
 DEAD/timeout suppress certificates; BIST recovery retains failure evidence &
 Persistent epochs and source-only continuous checkpoint export \\
 \addlinespace
-Rejection of invalid signatures, keys, nonces, subjects and replays; lying-report and Trojan controls
+Rejection of invalid signatures, keys, nonces, subjects and replays; lying-report and predictable-output controls
 remain accepted known limits &
 Physical leakage, speculative execution and silicon cost assessment \\
 \bottomrule
