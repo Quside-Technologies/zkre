@@ -478,9 +478,13 @@ discarded sample, so a collector requiring recomputation must disallow that
 usage in its controlled code path. All legal
 CSR access forms must reach the same hook, not merely the instruction sequence
 used by a demonstration. Counter exhaustion must be detected before a delivery
-could escape the binding. The implementation must define a fail-closed trap or
-equivalent pre-delivery rejection for this condition without inventing a new
-\zkr{} output status; the precise architectural exception remains open.
+could escape the binding, without inventing a new \zkr{} output status. The
+transaction \code{count} and the source \code{total} counters are at least
+64 bits wide, which makes exhaustion unreachable in practice: $2^{64}$ reads at
+1\,GHz take about 585 years. A \seed{} access while either counter is exhausted
+raises an illegal-instruction exception, consistent with the existing \seed{}
+access-control traps. Both prototypes implement this check before the source
+is accessed.
 
 \subsection{Binding construction}
 The following is a candidate construction, not a frozen wire format. Let $C$
@@ -801,8 +805,9 @@ The following issues affect security or interoperability and are not editorial:
 especially for low-entropy or partially known sample transcripts.
 \item Digest strength, canonical context encoding, transaction identity and
 versioned evidence layout; the old 224-byte layout is not assumed sufficient.
-\item Exact exception and recovery behavior when recording cannot complete;
-interaction with all \zkr{} access forms and virtual sources.
+\item Recovery behavior when recording cannot complete for reasons other than
+counter exhaustion; interaction with all \zkr{} access forms and virtual
+sources.
 \item Protected source-to-interval association, including buffered samples and
 multi-reseed histories.
 \item RV32 representation, discovery, privileged integration, and whether
