@@ -104,8 +104,9 @@ replace.
 
 The current \zkr{} interface exposes the \seed{} CSR at address \code{0x015}.
 Its operational states are \code{BIST=00}, \code{WAIT=01}, \code{ES16=10} and
-\code{DEAD=11}. Successful reads return a 16-bit entropy value; non-success
-states do not return usable entropy. Access and destructive-read rules remain
+\code{DEAD=11}, encoded in the OPST field, bits [31:30]. Bits [15:0] carry the
+16-bit entropy sample when OPST is \code{ES16} and are zero otherwise;
+non-success states do not return usable entropy. Access and destructive-read rules remain
 those of \zkr{}, including its privilege controls~\cite{zkr}.
 
 \zkr{} already specifies entropy-source quality and health-test obligations.
