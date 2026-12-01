@@ -463,12 +463,39 @@ Table~\ref{tab:outcomes} gives the transaction behavior for each read outcome.
 
 \zkr{} does not address Debug Mode (Sdext). A debugger can halt the hart and
 read \seed{} through an abstract command or the program buffer, which would
-extend or desynchronize an active transcript. We therefore require that a
-\seed{} read performed in Debug Mode during an active transaction invalidates
-that transaction and sets a discontinuity flag in its capture. This
-requirement is not implemented in the prototypes. The QEMU adapter refuses
-\seed{} accesses made through its debugger interface; the Spike experiment
-has no Debug Mode handling.
+extend or desynchronize an active transcript. The proposed architecture
+therefore adds the following rule; neither prototype implements it.
+\begin{itemize}
+\item \emph{States.} The rule applies while a transaction is preparing or
+active. A frozen capture is immutable and is not affected; in the idle state
+\seed{} behaves as \zkr{} specifies.
+\item \emph{Trigger.} Any \seed{} access attempted in Debug Mode in those
+states invalidates the transaction, whether the implementation performs or
+denies the read. A verifier cannot tell whether a debugger obtained a sample,
+so the attempt itself is the discontinuity. A sample read in Debug Mode is
+never appended to the transcript.
+\item \emph{Record.} Invalidation latches a debug-discontinuity bit in the
+transaction alarm word (bank word 8; proposed bit 2, next to the existing BIST
+and DEAD bits), which forces the validity word (14) to 0. It is not a source
+event, so the sticky source alarms (word 9) are unchanged.
+\item \emph{Zero samples.} An invalidated transaction may be captured even
+with no successful delivery, including from the preparing state. The capture
+records the invalidation and has validity 0; it is not consumption evidence.
+The current engine refuses capture before the first delivery, so this is a
+proposed change to the laboratory profile.
+\item \emph{Recovery.} An invalidated transaction accepts only capture and
+abort. After release or abort the hart returns to idle, and the collector must
+start a new transaction with a new serial. An invalidated capture cannot be
+revalidated.
+\end{itemize}
+The QEMU adapter refuses \seed{} accesses made through its debugger interface
+(the gdbstub), which is not Sdext Debug Mode and does not invalidate the
+transaction. The Spike experiment has no Debug Mode handling. This rule keeps
+the transcript consistent; it does not protect the consumer or the signing
+environment. A debugger with unrestricted access can read or alter keys,
+collector state and signing code directly. Platforms that produce evidence
+must therefore disable or authenticate external debug, which is a platform
+assumption outside \zkre{}.
 
 \begin{table}[htbp]
 \centering\small
