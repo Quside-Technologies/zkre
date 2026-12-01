@@ -695,9 +695,14 @@ is a platform requirement, not a consequence of an instruction name.
 Access from S- and U-mode is governed by \code{mseccfg.SSEED} and
 \code{mseccfg.USEED}~\cite[\S31.1.4]{zkr}, defined in the privileged
 architecture~\cite{priv}. With the hypervisor extension,
-VS- and VU-mode accesses to \seed{} never reach the source directly: they
-trap to HS-mode, as virtual-instruction exceptions where the access can be
-emulated, so the hypervisor is the component that emulates guest reads.
+VS- and VU-mode accesses to \seed{} never reach the source directly. Which
+exception they raise depends on \code{mseccfg.SSEED} and the access form: with
+\code{SSEED=1} a read-write access raises a virtual-instruction exception;
+with \code{SSEED=0}, and for any read-only access, it raises an
+illegal-instruction exception (\code{USEED} has no effect on virtual
+modes)~\cite{priv}. Where each exception is taken follows the normal
+\code{medeleg}/\code{hedeleg} delegation. A hypervisor that receives the
+virtual-instruction exception can emulate the guest read.
 A \seed{} value returned by hypervisor emulation is never a hardware-bound
 delivery. It may be reported only under the virtual-source topology, and a
 collector must not include it in a transaction that claims physical binding.
