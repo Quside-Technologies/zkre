@@ -554,13 +554,14 @@ requirement still needs review before this construction is frozen.
 This construction has a hardware cost on the \seed{} read path. The prototype
 sample tag is 20 bytes including its terminating NUL, so each $M_i$ is
 $20+32+8+2=62$ bytes. With SHA-256 padding that needs two compression-function
-calls for every 16-bit sample. It also requires a SHA-256 core on the entropy
-path, independent of any Zknh implementation. A candidate for the next
-revision is a single streaming SHA-256 over
+calls for every 16-bit sample. It also requires SHA-256 computation on the
+entropy path that is protected from software observation and modification;
+this need not be a dedicated core independent of other SHA-256 hardware. A
+candidate for the next revision is a single streaming SHA-256 over
 $T_{\rm init}\parallel C\parallel s_1\parallel\cdots\parallel s_n\parallel
-\operatorname{enc}_{64}(n)$. It costs about one compression per 32 samples and
-exposes no per-sample chained digest, which also reduces the disclosure concern
-in \S\ref{sec:disclosure}.
+\operatorname{enc}_{64}(n)$. Its amortized per-sample cost is about one
+compression per 32 samples (one 64-byte block holds 32 samples); absorbing
+the context and finalization add a fixed overhead per transaction.
 
 Unlike the earlier \code{rnd} operand, \seed{} has no per-read context argument.
 The proposed index is generated internally. A port must update both producer
