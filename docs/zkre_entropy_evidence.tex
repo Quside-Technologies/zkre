@@ -381,9 +381,10 @@ successful reads are included; legacy code cannot silently bypass that domain's
 binding.
 
 \subsection{Why an ISA interface? Why not a register or CSR?}
-A CSR is already part of an ISA interface: \zkr{} itself uses one. The proposed
-addition is a protected behavioral contract, not a preference for instructions
-over registers. Every successful delivery must update the correct transaction
+The objective is a standardized RISC-V architectural interface for entropy
+evidence that complements \zkr{}. A CSR is already part of an ISA interface:
+\zkr{} itself uses one. The requirement is a protected behavioral contract;
+the encoding is secondary to it. Every successful delivery must update the correct transaction
 exactly once, and capture must freeze a consistent generation. Reading unrelated
 live registers can mix observations from different moments; allowing arbitrary
 software restoration of binding state permits transcript substitution.
@@ -394,22 +395,26 @@ serialization and signing to trusted platform software. Additional CSRs or a
 protected MMIO design could express equivalent evidence semantics if they also
 provide atomic delivery/binding coupling, capture consistency, access control,
 ordering and reset/domain rules. A device-specific register map alone does not
-supply that portable contract. The choice of final encoding remains open; no
-performance advantage over an equivalent CSR design is claimed.
+supply that portable contract. No performance advantage over an equivalent CSR
+design is claimed.
 
 Two encodings fit the contract. In the CSR route, one privileged control CSR
 starts, seals, captures, releases and aborts transactions, and the frozen bank
-is read by index through the ratified indirect CSR access extensions
-(Smcsrind/Sscsrind, \code{miselect}/\code{mireg})~\cite{priv}. This route needs no new
-opcodes and matches a collector that runs only in privileged mode
-(\S\ref{sec:ownership}), but it spreads one logical operation over several CSR
-accesses whose ordering the specification must define. In the instruction
-route, register-only instructions carry the operation and index directly, as
-the prototype's three custom-0 operations do (control, indexed readout and
-discovery). This route keeps each operation atomic in one instruction, but it
-requires an opcode allocation, which is the hardest kind of request to obtain
-from RISC-V International. Either route must provide the same coupling,
-capture and access-control guarantees.
+is read by index through the ratified indirect CSR access extensions: the
+machine-level \code{miselect}/\code{mireg} of Smcsrind for an M-mode collector,
+or the supervisor-level \code{siselect}/\code{sireg} of Sscsrind for an
+HS-mode collector~\cite{priv}. This route needs no new opcodes and matches a
+collector that runs only in privileged mode (\S\ref{sec:ownership}), but it
+spreads one logical operation over several CSR accesses whose ordering the
+specification must define. In the instruction route, dedicated register-only
+instructions carry the operation and index as explicit operands, as the
+prototype's three custom-0 operations do (control, indexed readout and
+discovery), and each operation has defined atomic semantics in one
+instruction; this route requires an opcode allocation. The authors prefer
+dedicated instructions. A standardized CSR interface is also acceptable if it
+provides the same coupling, capture, ordering and access-control guarantees
+and integrates better with the ecosystem. The final encoding is for RISC-V
+International to decide.
 
 \subsection{Ownership and context}
 \label{sec:ownership}
