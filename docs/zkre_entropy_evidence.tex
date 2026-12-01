@@ -419,10 +419,15 @@ International to decide.
 \subsection{Ownership and context}
 \label{sec:ownership}
 In the initial profile the evidence domain is fixed rather than assigned by
-an architectural mechanism. There is one domain per hart, and it is the
-privilege level of the trusted collector: M-mode in the Spike experiment, and
-HS-mode with \code{mseccfg.SSEED=1} in the Salus/QEMU prototype. Only that
-privilege level may issue control or readout operations. While a transaction
+an architectural mechanism. There is one domain per hart, bounded by the
+privilege levels permitted to issue control or readout operations. In the
+Spike experiment only M-mode may issue them. In the Salus/QEMU prototype,
+M-mode and non-virtualized S/HS-mode with \code{mseccfg.SSEED=1} may issue
+them; the Salus collector runs in HS-mode, and VS/VU-mode and S-mode without
+\code{SSEED} raise an illegal-instruction exception. This privilege boundary
+is not workload identity: it decides which software can drive a transaction,
+not on whose behalf. The trusted collector supplies the workload identity
+through the operation context (below). While a transaction
 is preparing or active, \seed{} reads from any less-privileged or virtualized
 context must not consume a sample outside the binding. The proposed profile
 raises an illegal-instruction exception for them, as the Spike experiment
@@ -442,9 +447,9 @@ identifier is not selected by an untrusted operand.
 Before sampling, the collector establishes a fresh challenge and a
 length-delimited operation context. Trusted metadata identifies the boot epoch,
 hart, domain and domain generation, source instance and transaction sequence.
-The challenge and operation label alone do not establish ownership. Their
-association with the requesting workload must come from protected platform
-state. The control API must have an explicit preparing state: a context-absorb
+The challenge and operation label alone do not establish ownership. The
+trusted collector supplies their association with the requesting workload
+from protected platform state. The control API must have an explicit preparing state: a context-absorb
 operation outside that state fails, and a second begin cannot overwrite a live
 transaction or unreleased capture.
 
