@@ -85,8 +85,8 @@ compatibility baseline~\cite{zkr}. Requirements below are proposed obligations
 for this design; instruction encodings and interoperable evidence formats remain
 unassigned. The name expresses the intended relationship: \zkr{} provides
 entropy; \zkre{} provides entropy evidence. The final ``e'' is a project mnemonic,
-not a suffix mandated by RISC-V naming rules. Earlier project revisions used
-the names Zkae and ZKee. Final naming is for RISC-V International to assign.
+not a suffix mandated by RISC-V naming rules. Final naming is for RISC-V
+International to assign.
 Because control and readout are privileged-only in the initial profile
 (\S\ref{sec:ownership}), a ratified form would likely split into an
 unprivileged Zk-side contract for delivery coupling and an Sm/Ss-side
@@ -172,16 +172,17 @@ from those deliveries to the operation or key. Raw secret samples are not
 part of remotely disclosed evidence.
 \end{description}
 
-The distinction between static claims and live observations builds on
-Jordi Prieto's \emph{Fixed Entropy Claim, Live Entropy Assessment}
-structure, retained in the repository's legacy evidence-profile documents.
-That richer 224-byte profile separates declared capabilities and estimator
+Static claims and live observations stay separate in every profile. A richer
+224-byte telemetry profile separates declared capabilities and estimator
 identity from optional live estimates and operating conditions, while keeping
-health reporting independent of optional estimator support. The current
-128-byte seed capture implements the delivery-binding and coherent-capture
-foundation; it is not a compressed encoding of, or a replacement for, that
-telemetry structure. Mapping the richer fields onto the seed-based contract
-remains versioned profile and integration work.
+health reporting independent of optional estimator support. The 128-byte seed
+capture covers a different subset: source and transaction identities, the
+successful-delivery count, alarm history, a validity flag and the binding
+digest. It carries no static claims, estimates or operating conditions, and it
+is not a compressed encoding of, or a replacement for, the richer profile.
+Richer telemetry would be a separately versioned profile that refers to the
+same capture through its source, serial and digest. Mapping those fields onto
+the seed-based contract remains profile and integration work.
 
 These are proposed evidence categories, not a claim that the current compact
 capture implements every field. The seed prototype captures identities,
@@ -843,7 +844,7 @@ Fixed boot/source identifiers, deterministic public samples and reference-boot
 key enrollment are laboratory fixtures. Production DICE-chain validation,
 private guest key generation, production domain scheduling, persistent epochs
 and source-only continuous checkpoint export are not implemented by this port.
-The 128-byte bank does not replace the older profile's rich 224-byte telemetry.
+The 128-byte bank does not replace the richer 224-byte telemetry profile.
 Legacy \code{rnd}-based pipelines remain separately identified regression
 fixtures. Linux build logs and signed-flow reports are recorded by CI; the run
 guide identifies the tested revision and result. Table~\ref{tab:results}
