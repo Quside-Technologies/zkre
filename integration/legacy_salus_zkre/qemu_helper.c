@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 /* Experimental RV64 system-only adapter. No guest or U-mode access. */
 #include "qemu/osdep.h"
 #include "cpu.h"

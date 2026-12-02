@@ -267,6 +267,7 @@ This public repository starts from a single snapshot of the private development 
 Copyright 2026 Quside Technologies S.L.
 
 - Source code, scripts, build files, workflows and patches: [Apache License 2.0](LICENSE).
+- Files compiled into QEMU (`zkre/engine.h`, `zkre/source.h`, the `qemu_*` files and `prepare.py` in `integration/salus_zkre/` and `integration/legacy_salus_zkre/`): Apache License 2.0 **or** GNU GPL v2.0 or later, at your option (SPDX `Apache-2.0 OR GPL-2.0-or-later`), so they can be combined with QEMU.
 - Prose documentation (Markdown and LaTeX sources), the papers in `pdf/` and `docs/references/`, and the slide decks in `deck/`: [Creative Commons Attribution 4.0 International](LICENSE-docs).
 
 Pinned upstream projects (Spike, Salus, QEMU and their submodules) are fetched at build time and keep their own licenses.

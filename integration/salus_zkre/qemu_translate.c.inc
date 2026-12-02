@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 static bool gen_zkre(DisasContext *ctx,arg_r *a,unsigned op)
 {
     if (get_xl(ctx) != MXL_RV64) { return false; }

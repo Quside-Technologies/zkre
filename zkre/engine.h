@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 // Experimental seed-binding contract, laboratory revisions 1 and 2. Not a standard wire format.
 #pragma once
 #include <algorithm>

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 """Pinned seed-based QEMU/Salus overlays; refuse unknown local modifications."""
 import json
 import hashlib

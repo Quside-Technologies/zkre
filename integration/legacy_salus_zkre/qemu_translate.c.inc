@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 /* Private custom-0 laboratory extension, available only in RV64 system builds. */
 static bool gen_zkae(DisasContext *ctx, arg_r *a, unsigned op)
 {

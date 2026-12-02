@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 // Shared functional engine with Spike. Equality checks validate adapter wiring;
 // Python independently checks the context encoding, count and SHA-256 binding.
 #include "zkre_engine.h"

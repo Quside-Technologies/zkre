@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 """Materialize the pinned experimental adapters; never overwrite unknown edits.
 
 Run after salus_baseline.py prepare and prepare_baseline.py. Uses a separate
