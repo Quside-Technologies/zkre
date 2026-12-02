@@ -1,9 +1,9 @@
 # Reference documents
 
 The historical ZKee structure PDFs use `legacy-` filenames and retain their
-original contents and revision numbers. They describe earlier proposals, not the new seed-binding wire format.
+original revision numbers (v6 rebuilt on approval). They describe earlier proposals, not the new seed-binding wire format.
 
-- **v6 review revision**: [PDF](legacy-entropy-evidence-structure-v6.pdf), based on Jordi Prieto's proposal and Suresh Sugumar's nine-point feedback. Prepared for Jordi's review; not yet author-approved.
+- **v6 review revision**: [PDF](legacy-entropy-evidence-structure-v6.pdf), based on Jordi Prieto's proposal and Suresh Sugumar's nine-point feedback. Reviewed and approved by Jordi Prieto.
 - **Original v5 proposal**: [PDF](legacy-entropy-evidence-structure-v5.pdf), preserved unchanged.
 
 Document revision v6 retains **encoded bank format 5: 28 RV64 words / 224 bytes**.
